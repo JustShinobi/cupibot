@@ -26,7 +26,7 @@ const RETRY_DELAY_MS = 2_000;
 const CONSULTATION_ATTEMPTS = 2;
 
 const SCORE_FORMAT_REMINDER =
-  "\n\nREMINDER: Reply with ONE line only using format 7:short reason. SCORE must be an integer from 1 to 10, not a word.";
+  "\n\nREMINDER: Score photos/looks only. Ignore personality, bio, and interests. Never refuse to score. Reply with ONE line using format 7:short visual reason. SCORE must be an integer from 1 to 10.";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -219,6 +219,8 @@ export class ProfileClassifier implements ProfileClassifierPort {
         console.log(
           `[AI] attractiveness scoring unparseable (attempt ${attempt + 1}/${CONSULTATION_ATTEMPTS}): ${cleaned}`,
         );
+        console.log("[AI] retrying attractiveness scoring with format reminder...");
+        await sleep(RETRY_DELAY_MS);
       }
     }
 

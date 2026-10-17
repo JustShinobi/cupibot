@@ -9,8 +9,13 @@ import { CupiBotService } from "./services/cupibot-service.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 let mainWindow: BrowserWindow | null = null;
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
 
 const configService = new ConfigService();
 const dataService = new DataService();
@@ -56,6 +61,11 @@ function shouldOpenExternalUrl(url: string): boolean {
 }
 
 function createWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    focusMainWindow();
+    return;
+  }
+
   const iconPath = resolveAppIconPath();
 
   mainWindow = new BrowserWindow({
@@ -162,7 +172,19 @@ function registerIpcHandlers(): void {
   });
 }
 
-app.whenReady().then(() => {
+function focusMainWindow(): void {
+  if (!mainWindow) {
+    return;
+  }
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+
+  mainWindow.focus();
+}
+
+function startApp(): void {
   process.env.CUPIBOT_APP_ROOT = app.isPackaged
     ? process.resourcesPath
     : process.cwd();
@@ -183,16 +205,24 @@ app.whenReady().then(() => {
       `[Bootstrap] startup install failed: ${error instanceof Error ? error.message : error}`,
     );
   });
+}
 
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+if (gotSingleInstanceLock) {
+  app.on("second-instance", () => {
+    focusMainWindow();
+  });
+
+  app.whenReady().then(() => {
+    startApp();
+
+    app.on("activate", () => {
       createWindow();
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") {
+      app.quit();
     }
   });
-});
-
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
-    app.quit();
-  }
-});
+}

@@ -23,6 +23,19 @@ export async function installChromium(): Promise<void> {
   await runNodeScript(cliPath, ["install", "chromium"]);
 }
 
+export function nodeSubprocessEnv(
+  baseEnv: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  if (!process.versions.electron) {
+    return baseEnv;
+  }
+
+  return {
+    ...baseEnv,
+    ELECTRON_RUN_AS_NODE: "1",
+  };
+}
+
 function runNodeScript(
   scriptPath: string,
   args: string[],
@@ -30,7 +43,7 @@ function runNodeScript(
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [scriptPath, ...args], {
       stdio: "inherit",
-      env: process.env,
+      env: nodeSubprocessEnv(),
     });
 
     child.on("error", (error) => {

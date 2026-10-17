@@ -58,14 +58,14 @@ export function parseScoringResponse(raw: string): {
     };
   }
 
-  const leadingNumber = cleaned.match(/^(\d{1,2})\b/);
+  const leadingNumber = cleaned.match(/^(\d{1,2})\s*$/);
 
   if (leadingNumber?.[1]) {
     const score = validScore(Number.parseInt(leadingNumber[1], 10));
 
     return {
       score,
-      reason: normalizeReason(cleaned.slice(leadingNumber[0].length)),
+      reason: null,
     };
   }
 
@@ -80,6 +80,33 @@ export function parseScoringResponse(raw: string): {
         reason: normalizeReason(wordScoreMatch[1]),
       };
     }
+  }
+
+  return parseProseScore(cleaned);
+}
+
+const PROSE_SCORE_PATTERNS: RegExp[] = [
+  /\bscore(?:d|ing)?\s+(?:this\s+)?(?:profile\s+)?(?:as|of|:)\s*(?:a\s+)?(\d{1,2})\b/i,
+  /\ba score of\s+(\d{1,2})\b/i,
+  /\b(?:give|gave|giving)\s+(?:this\s+)?(?:profile\s+)?a score of\s+(\d{1,2})\b/i,
+  /\b(\d{1,2})\s*\/\s*10\b/,
+];
+
+function parseProseScore(cleaned: string): { score: number | null; reason: string | null } {
+  for (const pattern of PROSE_SCORE_PATTERNS) {
+    const match = cleaned.match(pattern);
+
+    if (!match?.[1]) {
+      continue;
+    }
+
+    const score = validScore(Number.parseInt(match[1], 10));
+
+    if (score === null) {
+      continue;
+    }
+
+    return { score, reason: null };
   }
 
   return { score: null, reason: null };
