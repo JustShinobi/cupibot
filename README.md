@@ -1,5 +1,12 @@
 # CupiBot
 
+[![CI](https://github.com/KevinAndrey96/cupibot/actions/workflows/ci.yml/badge.svg)](https://github.com/KevinAndrey96/cupibot/actions/workflows/ci.yml)
+[![Licencia: AGPL v3](https://img.shields.io/badge/Licencia-AGPL%20v3-blue.svg)](LICENSE)
+[![Electron](https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Vitest](https://img.shields.io/badge/Tests-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
+
 <p align="center">
   <img src="desktop/renderer/public/branding/banner1.png" alt="CupiBot - Tu match inteligente" width="720" />
 </p>
@@ -76,11 +83,11 @@ No necesitas instalar Ollama manualmente: CupiBot lo gestiona automáticamente.
 
 Eso **no significa que el archivo esté corrupto**. macOS bloquea apps descargadas de internet que aún no tienen certificado de Apple Developer. Prueba en este orden:
 
-**Opción 1 — Clic derecho**
+**Opción 1: clic derecho**
 1. Arrastra CupiBot a Aplicaciones desde el `.dmg`.
 2. Clic derecho en **CupiBot** → **Abrir** → **Abrir** (no uses doble clic la primera vez).
 
-**Opción 2 — Terminal** (quita la cuarentena de macOS)
+**Opción 2: terminal** (quita la cuarentena de macOS)
 
 ```bash
 xattr -cr /Applications/CupiBot.app
