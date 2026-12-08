@@ -21,7 +21,14 @@ export function BootstrapProgressBar({ progress }: BootstrapProgressBarProps) {
         {showPercent && <span className="mono-badge">{progress.percent}%</span>}
       </div>
       <p className="field-hint">{progress.message}</p>
-      <div className="progress-track" aria-hidden="true">
+      <div
+        className="progress-track"
+        role="progressbar"
+        aria-label={t.bootstrapBar.installing}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        {...(showPercent ? { "aria-valuenow": progress.percent ?? 0 } : {})}
+      >
         {showPercent ? (
           <div
             className="progress-fill"

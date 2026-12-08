@@ -26,6 +26,8 @@ export function PendingQuestionsPanel({
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [promoteMap, setPromoteMap] = useState<Record<string, boolean>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const unansweredCount = items.filter((item) => !item.answer.trim()).length;
   const visibleItems = filterMode === "unanswered"
@@ -38,6 +40,14 @@ export function PendingQuestionsPanel({
   const isPromoteChecked = (question: string): boolean =>
     promoteMap[question] ?? true;
 
+  const clearDraftKey = (question: string) => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[question];
+      return next;
+    });
+  };
+
   const saveQuestion = async (item: RuntimeQuestionItem) => {
     const answer = getDraft(item).trim();
 
@@ -46,6 +56,7 @@ export function PendingQuestionsPanel({
     }
 
     setSavingKey(item.question);
+    setErrorMsg("");
 
     try {
       await window.cupibot.answerRuntimeQuestion({
@@ -53,23 +64,38 @@ export function PendingQuestionsPanel({
         answer,
         promoteToPersonalContext: isPromoteChecked(item.question),
       });
+      clearDraftKey(item.question);
       play("success");
       await onRefresh();
       notifyPendingQuestionsChanged();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+      play("error");
     } finally {
       setSavingKey(null);
     }
   };
 
   const deleteQuestion = async (question: string) => {
-    if (!window.cupibot.deleteRuntimeQuestion) {
+    if (!window.cupibot.deleteRuntimeQuestion || deletingKey) {
       return;
     }
 
-    await window.cupibot.deleteRuntimeQuestion(question);
-    play("click");
-    await onRefresh();
-    notifyPendingQuestionsChanged();
+    setDeletingKey(question);
+    setErrorMsg("");
+
+    try {
+      await window.cupibot.deleteRuntimeQuestion(question);
+      clearDraftKey(question);
+      play("click");
+      await onRefresh();
+      notifyPendingQuestionsChanged();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+      play("error");
+    } finally {
+      setDeletingKey(null);
+    }
   };
 
   return (
@@ -79,9 +105,10 @@ export function PendingQuestionsPanel({
           <h2>{t.activity.pendingTitle}</h2>
           <p className="field-hint">{t.activity.pendingHint}</p>
         </div>
-        <div className="segmented-tabs">
+        <div className="segmented-tabs" role="group" aria-label={t.activity.pendingTitle}>
           <button
             type="button"
+            aria-pressed={filterMode === "unanswered"}
             className={`seg-btn ${filterMode === "unanswered" ? "active" : ""}`}
             onClick={() => setFilterMode("unanswered")}
           >
@@ -89,6 +116,7 @@ export function PendingQuestionsPanel({
           </button>
           <button
             type="button"
+            aria-pressed={filterMode === "all"}
             className={`seg-btn ${filterMode === "all" ? "active" : ""}`}
             onClick={() => setFilterMode("all")}
           >
@@ -96,6 +124,12 @@ export function PendingQuestionsPanel({
           </button>
         </div>
       </div>
+
+      {errorMsg && (
+        <p className="error-text" role="alert" style={{ marginBottom: 12 }}>
+          {errorMsg}
+        </p>
+      )}
 
       {visibleItems.length === 0 ? (
         <div className="empty-box">
@@ -108,6 +142,7 @@ export function PendingQuestionsPanel({
             const draftVal = getDraft(item);
             const isAnswered = Boolean(item.answer.trim());
             const isSaving = savingKey === item.question;
+            const isDeleting = deletingKey === item.question;
 
             return (
               <div key={item.question} className="qa-card">
@@ -126,7 +161,8 @@ export function PendingQuestionsPanel({
                     <button
                       type="button"
                       className="icon-utility-btn"
-                      aria-label={t.common.delete}
+                      disabled={isDeleting || isSaving}
+                      aria-label={`${t.common.delete}: ${item.question}`}
                       onClick={() => { void deleteQuestion(item.question); }}
                     >
                       <Icons.Trash size={14} />
@@ -145,7 +181,7 @@ export function PendingQuestionsPanel({
                   />
                   <button
                     type="button"
-                    disabled={!draftVal.trim() || isSaving}
+                    disabled={!draftVal.trim() || isSaving || isDeleting}
                     onClick={() => { void saveQuestion(item); }}
                   >
                     <Icons.Send size={14} />

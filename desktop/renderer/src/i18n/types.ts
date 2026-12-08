@@ -235,6 +235,7 @@ export interface Translations {
     ollamaChatModelLabel: string;
     aiLanguageLabel: string;
     aiLanguageHint: string;
+    analysisTimeoutMs: string;
     geminiApiKeyLabel: string;
     geminiApiKeyHint: string;
     loadModelsButton: string;
@@ -299,8 +300,11 @@ export interface Translations {
     batchPauseMaxMs: string;
     restBreakMinMs: string;
     restBreakMaxMs: string;
+    chatBreakResumeMs: string;
     storageTitle: string;
     dataDirLabel: string;
     extraEnvTitle: string;
+    extraKeyLabel: string;
+    extraValueLabel: string;
   };
 }

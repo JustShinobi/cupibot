@@ -103,7 +103,14 @@ export function LiveTerminalPanel({
           )}
         </div>
 
-        <div className="progress-track" aria-hidden="true">
+        <div
+          className="progress-track"
+          role="progressbar"
+          aria-label={t.command.liveProgressTitle}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          {...(!(running && !progress) ? { "aria-valuenow": progressPercent } : {})}
+        >
           <div
             className={`progress-fill ${running && !progress ? "indeterminate" : ""}`}
             style={{ width: `${progressPercent}%` }}
@@ -137,9 +144,10 @@ export function LiveTerminalPanel({
             <h2>{t.command.logsTitle}</h2>
           </div>
 
-          <div className="terminal-filters" role="group">
+          <div className="terminal-filters" role="group" aria-label={t.command.logsTitle}>
             <button
               type="button"
+              aria-pressed={levelFilter === "all"}
               className={`chip-btn ${levelFilter === "all" ? "active" : ""}`}
               onClick={() => setLevelFilter("all")}
             >
@@ -147,6 +155,7 @@ export function LiveTerminalPanel({
             </button>
             <button
               type="button"
+              aria-pressed={levelFilter === "warn"}
               className={`chip-btn ${levelFilter === "warn" ? "active" : ""}`}
               onClick={() => setLevelFilter("warn")}
             >
@@ -154,6 +163,7 @@ export function LiveTerminalPanel({
             </button>
             <button
               type="button"
+              aria-pressed={levelFilter === "error"}
               className={`chip-btn ${levelFilter === "error" ? "active" : ""}`}
               onClick={() => setLevelFilter("error")}
             >

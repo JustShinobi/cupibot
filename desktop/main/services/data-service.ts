@@ -106,13 +106,17 @@ export class DataService {
   }
 
   answerRuntimeQuestion(input: AnswerRuntimeQuestionInput): void {
-    const targetQuestion = String(input.question ?? "").trim();
+    if (!input || typeof input !== "object") {
+      throw new Error("invalid runtime question payload");
+    }
+
+    const targetQuestion = typeof input.question === "string" ? input.question.trim() : "";
 
     if (!targetQuestion) {
       throw new Error("question is required");
     }
 
-    const answer = String(input.answer ?? "").trim();
+    const answer = typeof input.answer === "string" ? input.answer.trim() : "";
     const runtimePath = resolveDataFile("context", "runtime-context.json");
     const rawList = readJsonFile<unknown[]>(runtimePath, []);
     const entries: RuntimeQuestionRecord[] = Array.isArray(rawList)
@@ -129,10 +133,12 @@ export class DataService {
       : [];
 
     const normalizedTarget = targetQuestion.toLowerCase();
+    let canonicalQuestion = targetQuestion;
     let matched = false;
     const updated = entries.map((entry) => {
       if (entry.question.trim().toLowerCase() === normalizedTarget) {
         matched = true;
+        canonicalQuestion = entry.question.trim() || targetQuestion;
 
         return { ...entry, answer };
       }
@@ -152,7 +158,7 @@ export class DataService {
     fs.mkdirSync(path.dirname(runtimePath), { recursive: true });
     fs.writeFileSync(runtimePath, `${JSON.stringify(updated, null, 2)}\n`, "utf-8");
 
-    if (input.promoteToPersonalContext && answer) {
+    if (input.promoteToPersonalContext === true && answer) {
       setDataDir(getCupiBotDataDir());
       reloadEnv();
       const rawLang = resolveAiLanguage();
@@ -168,9 +174,10 @@ export class DataService {
       );
 
       if (existingIndex >= 0) {
-        personalEntries[existingIndex] = { question: targetQuestion, answer };
+        const preservedQ = personalEntries[existingIndex]?.question.trim() || canonicalQuestion;
+        personalEntries[existingIndex] = { question: preservedQ, answer };
       } else {
-        personalEntries.push({ question: targetQuestion, answer });
+        personalEntries.push({ question: canonicalQuestion, answer });
       }
 
       fs.mkdirSync(path.dirname(personalPath), { recursive: true });

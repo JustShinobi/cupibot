@@ -152,6 +152,10 @@ export function SettingsPage() {
       setHasError(!validation.ok);
       setStatusMessage(validation.ok ? t.common.savedOk : t.common.savedWithErrors);
       setDirty(false);
+    } catch (error) {
+      setHasError(true);
+      setStatusMessage(error instanceof Error ? error.message : String(error));
+      play("error");
     } finally {
       setSaving(false);
     }
@@ -176,11 +180,17 @@ export function SettingsPage() {
   };
 
   const restoreExamples = async () => {
-    await window.cupibot.setupConfig();
-    play("success");
-    await loadAll();
-    setHasError(false);
-    setStatusMessage(t.settings.examplesRestored);
+    try {
+      await window.cupibot.setupConfig();
+      play("success");
+      await loadAll();
+      setHasError(false);
+      setStatusMessage(t.settings.examplesRestored);
+    } catch (error) {
+      setHasError(true);
+      setStatusMessage(error instanceof Error ? error.message : String(error));
+      play("error");
+    }
   };
 
   const provider: AiProviderId = getVal("AI_PROVIDER", "ollama").toLowerCase() === "gemini"
@@ -285,16 +295,29 @@ export function SettingsPage() {
             </div>
           )}
 
-          <div className="field" style={{ marginTop: 12 }}>
-            <label htmlFor="ai-lang-folder">{t.settings.aiLanguageLabel}</label>
-            <input
-              id="ai-lang-folder"
-              type="text"
-              value={getVal("AI_LANGUAGE", "espanol")}
-              spellCheck={false}
-              onChange={(e) => setVal("AI_LANGUAGE", e.target.value)}
-            />
-            <p className="field-hint">{t.settings.aiLanguageHint}</p>
+          <div className="grid-2" style={{ marginTop: 12 }}>
+            <div className="field">
+              <label htmlFor="ai-lang-folder">{t.settings.aiLanguageLabel}</label>
+              <input
+                id="ai-lang-folder"
+                type="text"
+                value={getVal("AI_LANGUAGE", "espanol")}
+                spellCheck={false}
+                onChange={(e) => setVal("AI_LANGUAGE", e.target.value)}
+              />
+              <p className="field-hint">{t.settings.aiLanguageHint}</p>
+            </div>
+            <div className="field">
+              <label htmlFor="analysis-timeout-ms">{t.settings.analysisTimeoutMs}</label>
+              <input
+                id="analysis-timeout-ms"
+                type="number"
+                min={1000}
+                step={1000}
+                value={getVal("ANALYSIS_TIMEOUT_MS", "180000")}
+                onChange={(e) => setVal("ANALYSIS_TIMEOUT_MS", e.target.value)}
+              />
+            </div>
           </div>
 
           <hr className="divider" />
@@ -455,6 +478,7 @@ export function SettingsPage() {
               <div className="field"><label htmlFor="t-bpmax">{t.settings.batchPauseMaxMs}</label><input id="t-bpmax" type="number" min={0} value={getVal("BATCH_PAUSE_MAX_MS", "0")} onChange={(e) => setVal("BATCH_PAUSE_MAX_MS", e.target.value)} /></div>
               <div className="field"><label htmlFor="t-rmin">{t.settings.restBreakMinMs}</label><input id="t-rmin" type="number" min={0} value={getVal("REST_BREAK_MIN_MS", "0")} onChange={(e) => setVal("REST_BREAK_MIN_MS", e.target.value)} /></div>
               <div className="field"><label htmlFor="t-rmax">{t.settings.restBreakMaxMs}</label><input id="t-rmax" type="number" min={0} value={getVal("REST_BREAK_MAX_MS", "0")} onChange={(e) => setVal("REST_BREAK_MAX_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-cbres">{t.settings.chatBreakResumeMs}</label><input id="t-cbres" type="number" min={0} value={getVal("CHAT_BREAK_RESUME_MS", "0")} onChange={(e) => setVal("CHAT_BREAK_RESUME_MS", e.target.value)} /></div>
             </div>
           )}
         </section>
@@ -462,7 +486,7 @@ export function SettingsPage() {
         <section className="panel">
           <h2>{t.settings.storageTitle}</h2>
           <div className="storage-row">
-            <div>
+            <div className="storage-dir-info">
               <span className="muted-caption">{t.settings.dataDirLabel}</span>
               <code className="dir-code">{dataDir || "-"}</code>
             </div>
@@ -494,11 +518,17 @@ export function SettingsPage() {
               <h3 className="subsection-title">{t.settings.extraEnvTitle}</h3>
               {extraVars.map((item) => (
                 <div key={item.key} className="grid-2" style={{ marginBottom: 8 }}>
-                  <input type="text" value={item.key} readOnly aria-label={item.key} className="readonly-key" />
+                  <input
+                    type="text"
+                    value={item.key}
+                    readOnly
+                    aria-label={`${t.settings.extraKeyLabel}: ${item.key}`}
+                    className="readonly-key"
+                  />
                   <input
                     type="text"
                     value={item.value}
-                    aria-label={item.key}
+                    aria-label={`${t.settings.extraValueLabel}: ${item.key}`}
                     onChange={(e) => setVal(item.key, e.target.value)}
                   />
                 </div>

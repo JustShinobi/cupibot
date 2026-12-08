@@ -444,7 +444,7 @@ export function PersonalContextTabView({
                       <button
                         type="button"
                         className="icon-utility-btn"
-                        aria-label={t.common.delete}
+                        aria-label={`${t.common.delete}: ${entry.question || entry.id}`}
                         onClick={() => onRemove(entry.id)}
                       >
                         <Icons.Trash size={14} />

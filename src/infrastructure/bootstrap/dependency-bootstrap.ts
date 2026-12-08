@@ -21,13 +21,9 @@ export class BootstrapError extends Error {
   }
 }
 
-function msg(lang: UiLanguage, ptBr: string, es: string, en = enFallback(ptBr)): string {
+function msg(lang: UiLanguage, ptBr: string, es: string, en: string): string {
   if (lang === "es") return es;
   if (lang === "en") return en;
-  return ptBr;
-}
-
-function enFallback(ptBr: string): string {
   return ptBr;
 }
 

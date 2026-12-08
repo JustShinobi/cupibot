@@ -172,8 +172,16 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.DATA_READ_INSTAGRAMS, () => dataService.readInstagrams());
   ipcMain.handle(IPC_CHANNELS.DATA_READ_UNMATCHES, () => dataService.readUnmatches());
   ipcMain.handle(IPC_CHANNELS.DATA_READ_RUNTIME_CONTEXT, () => dataService.readRuntimeContext());
-  ipcMain.handle(IPC_CHANNELS.DATA_ANSWER_RUNTIME_QUESTION, (_event, input) => {
-    dataService.answerRuntimeQuestion(input);
+  ipcMain.handle(IPC_CHANNELS.DATA_ANSWER_RUNTIME_QUESTION, (_event, input: unknown) => {
+    if (!input || typeof input !== "object") {
+      throw new Error("invalid runtime question payload");
+    }
+    const payload = input as Record<string, unknown>;
+    dataService.answerRuntimeQuestion({
+      question: typeof payload.question === "string" ? payload.question : "",
+      answer: typeof payload.answer === "string" ? payload.answer : "",
+      promoteToPersonalContext: payload.promoteToPersonalContext === true,
+    });
   });
   ipcMain.handle(IPC_CHANNELS.DATA_DELETE_RUNTIME_QUESTION, (_event, question: unknown) => {
     dataService.deleteRuntimeQuestion(typeof question === "string" ? question : "");

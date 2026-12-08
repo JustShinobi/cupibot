@@ -22,7 +22,7 @@ function WorkspaceLayout() {
   const [pendingQuestionsCount, setPendingQuestionsCount] = useState(0);
   const { play } = useSound();
   const { t } = useI18n();
-  const { running } = useSession();
+  const { running, lastResult } = useSession();
 
   const refreshPendingBadge = useCallback(async () => {
     if (!window.cupibot?.readRuntimeContext) {
@@ -60,6 +60,12 @@ function WorkspaceLayout() {
       unsubscribe();
     };
   }, [play, refreshPendingBadge]);
+
+  useEffect(() => {
+    if (!running) {
+      void refreshPendingBadge();
+    }
+  }, [running, lastResult, refreshPendingBadge]);
 
   const navItems = [
     { to: "/", label: t.nav.command, icon: <Icons.Terminal size={16} />, badge: 0 },

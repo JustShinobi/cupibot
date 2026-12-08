@@ -26,7 +26,7 @@ Reading this as: Desktop automation studio for dating-app power users, an `opera
 
 ```design-tokens
 fonts: Figtree, JetBrains Mono
-colors: #0C0F14, #121720, #161C27, #1D2533, #263142, #F1F5F9, #94A3B8, #F6F7F9, #EEF1F6, #FFFFFF, #F1F4F9, #DCE2EC, #0F172A, #475569, #E11D48, #BE123C, #F43F5E, #10B981, #F59E0B, #EF4444
+colors: #0C0F14, #121720, #161C27, #1D2533, #263142, #F1F5F9, #94A3B8, #F6F7F9, #EEF1F6, #FFFFFF, #F1F4F9, #DCE2EC, #0F172A, #475569, #E11D48, #BE123C, #FB7185, #F43F5E, #10B981, #047857, #F59E0B, #B45309, #EF4444, #DC2626, #B91C1C
 radii: 0, 6px, 10px, 14px, 9999px
 ```
 
@@ -39,17 +39,21 @@ radii: 0, 6px, 10px, 14px, 9999px
 | `--color-border` | `#263142` | `#DCE2EC` | 1px structural hairlines |
 | `--color-fg` | `#F1F5F9` | `#0F172A` | primary ink |
 | `--color-muted` | `#94A3B8` | `#475569` | secondary labels (`>= 4.5:1`) |
-| `--color-accent` | `#E11D48` | `#E11D48` | primary CTA and active selection |
-| `--color-accent-hover` | `#F43F5E` | `#BE123C` | primary CTA hover |
+| `--color-accent` | `#E11D48` | `#E11D48` | primary CTA and active fill (`>= 4.5:1` with `#FFFFFF`) |
+| `--color-accent-hover` | `#BE123C` | `#BE123C` | primary CTA hover (`>= 6.3:1` with `#FFFFFF`) |
+| `--color-accent-text` | `#FB7185` | `#BE123C` | accent links, icons, and highlighted metrics (`>= 5.6:1`) |
+| `--color-success` | `#10B981` | `#047857` | success status ink (`>= 4.8:1`) |
+| `--color-warning` | `#F59E0B` | `#B45309` | warning status ink (`>= 4.6:1`) |
+| `--color-danger` | `#F87171` / `#EF4444` | `#B91C1C` | error status ink; danger button fill `#DC2626` |
 
 ## 5. Typography
 - **UI & Headings:** `Figtree` (`400`, `500`, `600`, `700`), self-hosted WOFF2.
-- **Logs, Keys & Metrics:** `JetBrains Mono` (`400`, `500`), self-hosted WOFF2, `font-variant-numeric: tabular-nums`.
-- **Scale:** `12px / 13px / 14px / 16px / 18px / 22px` fixed desktop scale (no fluid `clamp()` headings).
+- **Logs, Keys & Metrics:** `JetBrains Mono` (`400`, `500`, `600`), self-hosted WOFF2, `font-variant-numeric: tabular-nums`.
+- **Scale:** `11px / 12px / 13px / 14px / 15px / 17px / 20px / 22px` fixed desktop scale (no fluid `clamp()` headings).
 
 ## 6. Spacing and layout
 - **Scale:** `4 · 8 · 12 · 16 · 20 · 24 · 32px`.
-- **Shell:** `236px` sticky scrollable sidebar + flexible main workspace (`max-width: 1480px`), 2-column split-pane on Command Center at `>= 1080px`.
+- **Shell:** `236px` sticky scrollable sidebar + flexible main workspace (`max-width: 1520px` wide / `1120px` form pages), 2-column split-pane on Command Center above `1120px`.
 
 ## 7. Components
 - **Radius by role:** inner pills/tags `6px` · inputs/buttons `10px` · panels `14px` · status dots `9999px`.

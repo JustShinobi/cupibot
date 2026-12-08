@@ -9,7 +9,7 @@ import { PageShell } from "../components/PageShell";
 import { useI18n } from "../context/I18nContext";
 import { useSession } from "../context/SessionContext";
 import { useSound } from "../context/SoundContext";
-import { formatDurationSeconds } from "../utils/format";
+import { formatDurationSeconds, parseEnvNumber } from "../utils/format";
 
 type PlatformId = keyof BrowserSessionStatus;
 
@@ -78,13 +78,15 @@ export function CommandCenterPage() {
     ? (envMap.get("GEMINI_SWIPE_MODEL") || "Gemini")
     : (envMap.get("SWIPE_MODEL") || "Ollama");
 
-  const minSwipes = Number(
-    envMap.get(activePlatform === "bumble" ? "BUMBLE_MIN_SWIPES" : "TINDER_MIN_SWIPES") ?? 100,
+  const minSwipes = parseEnvNumber(
+    envMap.get(activePlatform === "bumble" ? "BUMBLE_MIN_SWIPES" : "TINDER_MIN_SWIPES"),
+    100,
   );
-  const maxSwipes = Number(
-    envMap.get(activePlatform === "bumble" ? "BUMBLE_MAX_SWIPES" : "TINDER_MAX_SWIPES") ?? 150,
+  const maxSwipes = parseEnvNumber(
+    envMap.get(activePlatform === "bumble" ? "BUMBLE_MAX_SWIPES" : "TINDER_MAX_SWIPES"),
+    150,
   );
-  const minScore = Number(envMap.get("BEAUTY_MIN_SCORE") ?? 8);
+  const minScore = parseEnvNumber(envMap.get("BEAUTY_MIN_SCORE"), 8);
   const openerEnabled = (
     envMap.get(activePlatform === "bumble" ? "SEND_OPENER_ON_MATCH_BUMBLE" : "SEND_OPENER_ON_MATCH_TINDER")
     ?? (activePlatform === "tinder" ? "true" : "false")
@@ -213,11 +215,12 @@ export function CommandCenterPage() {
         <div className="panel login-drawer">
           <div className="panel-header-row">
             <h2>{t.command.loginDrawerTitle}</h2>
-            <div className="segmented-tabs">
+            <div className="segmented-tabs" role="group" aria-label={t.command.loginDrawerTitle}>
               {(["tinder", "bumble"] as const).map((plat) => (
                 <button
                   key={plat}
                   type="button"
+                  aria-pressed={loginPlatform === plat}
                   disabled={loginRunning || running}
                   className={`seg-btn ${loginPlatform === plat ? "active" : ""}`}
                   onClick={() => setLoginPlatform(plat)}
@@ -258,11 +261,10 @@ export function CommandCenterPage() {
           <div className={`panel ${running ? "panel--running" : ""}`}>
             <div className="panel-header-row">
               <h2>{t.command.platformLabel}</h2>
-              <div className="segmented-tabs" role="tablist">
+              <div className="segmented-tabs" role="group" aria-label={t.command.platformLabel}>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={activePlatform === "tinder"}
+                  aria-pressed={activePlatform === "tinder"}
                   disabled={running || loginRunning}
                   className={`seg-btn seg-btn--tinder ${activePlatform === "tinder" ? "active" : ""}`}
                   onClick={() => switchPlatform("tinder")}
@@ -272,8 +274,7 @@ export function CommandCenterPage() {
                 </button>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={activePlatform === "bumble"}
+                  aria-pressed={activePlatform === "bumble"}
                   disabled={running || loginRunning}
                   className={`seg-btn seg-btn--bumble ${activePlatform === "bumble" ? "active" : ""}`}
                   onClick={() => switchPlatform("bumble")}

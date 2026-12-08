@@ -58,9 +58,12 @@ describe("DataService interactive runtime questions", () => {
     ) as { entries: Array<{ question: string; answer: string }> };
     expect(personalRaw.entries).toHaveLength(2);
     expect(personalRaw.entries[1]).toEqual({
-      question: "tienes mascotas?",
+      question: "Tienes mascotas?",
       answer: "sí, tengo un perro golden",
     });
+
+    expect(() => service.answerRuntimeQuestion(null as unknown as { question: string; answer: string }))
+      .toThrow("invalid runtime question payload");
 
     service.deleteRuntimeQuestion("TIENES MASCOTAS?");
     expect(service.readRuntimeContext()).toEqual([]);

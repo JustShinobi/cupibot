@@ -67,6 +67,16 @@ export function hasTemplatePlaceholder(text: string): boolean {
   return /\[[^\]]{2,40}\]/.test(text);
 }
 
+export function parseEnvNumber(raw: string | undefined | null, fallback: number): number {
+  if (raw === undefined || raw === null || raw.trim() === "") {
+    return fallback;
+  }
+
+  const parsed = Number(raw);
+
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export const PENDING_QUESTIONS_CHANGED_EVENT = "cupibot:pending-questions-changed";
 
 export function notifyPendingQuestionsChanged(): void {
