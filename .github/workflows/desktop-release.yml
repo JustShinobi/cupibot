@@ -106,7 +106,19 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run setup
       - run: npm run desktop:build
-      - run: npx electron-builder --mac --config electron-builder.yml --publish never
+      - name: Disable macOS Spotlight indexing on DMG volumes
+        run: sudo mdutil -a -i off || true
+      - name: Package macOS DMG with transient hdiutil retry
+        run: |
+          for attempt in 1 2 3; do
+            rm -rf release/*.dmg
+            if npx electron-builder --mac --config electron-builder.yml --publish never; then
+              exit 0
+            fi
+            echo "macOS DMG build attempt ${attempt} hit transient hdiutil busy error; retrying in 10s..."
+            sleep 10
+          done
+          exit 1
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: cupibot-mac

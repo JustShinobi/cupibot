@@ -88,8 +88,25 @@ jobs:
       - name: Build desktop app
         run: npm run desktop:build
 
+      - name: Disable macOS Spotlight indexing on DMG volumes
+        if: matrix.platform == 'mac'
+        run: sudo mdutil -a -i off || true
+
       - name: Package ${{ matrix.platform }} installer
-        run: npx electron-builder --${{ matrix.platform }} --config electron-builder.yml --publish never
+        run: |
+          if [ "${{ matrix.platform }}" = "mac" ]; then
+            for attempt in 1 2 3; do
+              rm -rf release/*.dmg
+              if npx electron-builder --mac --config electron-builder.yml --publish never; then
+                exit 0
+              fi
+              echo "macOS DMG build attempt ${attempt} hit transient hdiutil busy error; retrying in 10s..."
+              sleep 10
+            done
+            exit 1
+          else
+            npx electron-builder --${{ matrix.platform }} --config electron-builder.yml --publish never
+          fi
 
       - name: Upload ${{ matrix.artifact }}
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
