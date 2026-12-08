@@ -76,6 +76,11 @@ export interface Translations {
     openerOn: string;
     openerOff: string;
     dryRunBadge: string;
+    copilotBadge: string;
+    onboardingTitle: string;
+    onboardingStepAi: string;
+    onboardingStepPrefs: string;
+    onboardingStepLogin: string;
     noSessionWarning: (platform: string) => string;
     startSession: string;
     runningSession: string;
@@ -119,6 +124,7 @@ export interface Translations {
       excludedNames: string;
       persona: string;
       personalContext: string;
+      playground: string;
     };
     filters: {
       sectionTitle: string;
@@ -126,6 +132,10 @@ export interface Translations {
       beautyEnabledDesc: string;
       minScoreLabel: string;
       minScoreHint: string;
+      preferredTraitsLabel: string;
+      preferredTraitsHint: string;
+      dealbreakersLabel: string;
+      dealbreakersHint: string;
       genderEnabled: string;
       genderEnabledDesc: string;
       checkName: string;
@@ -173,6 +183,28 @@ export interface Translations {
       addEntry: string;
       empty: string;
     };
+    playground: {
+      profileTitle: string;
+      profileSubtitle: string;
+      nameLabel: string;
+      ageLabel: string;
+      bioLabel: string;
+      photoLabel: string;
+      uploadPhoto: string;
+      clearPhoto: string;
+      runProfileTest: string;
+      runningTest: string;
+      verdictApproved: string;
+      verdictRejected: (stage: string) => string;
+      openerPreviewLabel: string;
+      chatTitle: string;
+      chatSubtitle: string;
+      matchMessageLabel: string;
+      matchMessagePlaceholder: string;
+      runChatTest: string;
+      replyPreviewLabel: string;
+      unknownDetectedLabel: string;
+    };
   };
   activity: {
     title: string;
@@ -180,6 +212,7 @@ export interface Translations {
     tabs: {
       overview: string;
       conversations: string;
+      copilotQueue: string;
       pendingQuestions: string;
       instagrams: string;
       unmatches: string;
@@ -209,12 +242,20 @@ export interface Translations {
     saveAnswer: string;
     answeredBadge: string;
     pendingEmpty: string;
+    copilotTitle: string;
+    copilotHint: string;
+    copilotEmpty: string;
+    copilotApprove: string;
+    copilotApprovedBadge: string;
+    copilotDismiss: string;
+    copilotLastThemLabel: string;
     instagramsEmpty: string;
     unmatchesEmpty: string;
     lastSenderYou: string;
     lastSenderThem: string;
     headers: {
       name: string;
+      channel: string;
       handle: string;
       date: string;
       lastMessage: string;
@@ -230,11 +271,27 @@ export interface Translations {
     ollamaDesc: string;
     geminiTitle: string;
     geminiDesc: string;
+    openaiTitle: string;
+    openaiDesc: string;
+    openaiApiKeyLabel: string;
+    openaiApiKeyHint: string;
+    openaiBaseUrlLabel: string;
+    openaiSwipeModelLabel: string;
+    openaiChatModelLabel: string;
+    openaiModelsLoadedStatus: (count: number) => string;
     ollamaUrlLabel: string;
     ollamaSwipeModelLabel: string;
     ollamaChatModelLabel: string;
     aiLanguageLabel: string;
     aiLanguageHint: string;
+    aiLanguageOptions: {
+      auto: string;
+      portugues: string;
+      espanol: string;
+      english: string;
+    };
+    visionSinglePass: string;
+    visionSinglePassDesc: string;
     analysisTimeoutMs: string;
     geminiApiKeyLabel: string;
     geminiApiKeyHint: string;
@@ -280,6 +337,12 @@ export interface Translations {
     extractPass: string;
     extractLike: string;
     cadenceTitle: string;
+    presetsLabel: string;
+    presetConservative: string;
+    presetNatural: string;
+    presetFast: string;
+    chatCopilot: string;
+    chatCopilotDesc: string;
     chatDryRun: string;
     chatDryRunDesc: string;
     chatReplyAll: string;

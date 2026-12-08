@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ConfigJsonFile, EnvVariable } from "../../../shared/ipc.js";
+import { AiPlaygroundPanel } from "../components/AiPlaygroundPanel";
 import { Icons } from "../components/Icons";
 import { PageShell } from "../components/PageShell";
 import {
@@ -12,14 +13,16 @@ import {
 } from "../components/PreferencesTabs";
 import { StickySaveBar } from "../components/StickySaveBar";
 import { TagInput } from "../components/TagInput";
-import { useI18n } from "../context/I18nContext";
+import { UI_LANGUAGE_PERSISTED_EVENT, useI18n } from "../context/I18nContext";
 import {
   findConfigPath,
   hydrateDraftsFromRawMap,
   projectVisualDraftsToRawMap,
+  reconcileConfigsOnLanguageSwitch,
+  resolveSelectedRawPath,
 } from "../utils/preferences-sync";
 
-type PrefTab = "filters" | "excludedNames" | "persona" | "personalContext";
+type PrefTab = "filters" | "excludedNames" | "persona" | "personalContext" | "playground";
 
 function upsertVar(list: EnvVariable[], key: string, value: string): EnvVariable[] {
   const idx = list.findIndex((item) => item.key === key);
@@ -49,6 +52,8 @@ export function PreferencesPage() {
     beautyEnabled: true,
     minScore: 8,
     beautyTemp: 0.1,
+    preferredTraits: "",
+    dealbreakers: "",
     scoringPrompt: "",
     genderEnabled: true,
     checkName: true,
@@ -97,7 +102,7 @@ export function PreferencesPage() {
         }),
       );
       setRawMap(loadedRaw);
-      setSelectedRawPath((prev) => (prev && loadedRaw[prev] ? prev : (files[0]?.relativePath ?? "")));
+      setSelectedRawPath((prev) => resolveSelectedRawPath(prev, files, loadedRaw));
 
       const envLookup = new Map(env.map((v) => [v.key, v.value]));
       const hydrated = hydrateDraftsFromRawMap(
@@ -124,11 +129,43 @@ export function PreferencesPage() {
     void loadAll();
   }, [loadAll]);
 
+  const rawMapRef = useRef(rawMap);
+  const dirtyRef = useRef(dirty);
+  rawMapRef.current = rawMap;
+  dirtyRef.current = dirty;
+
+  const syncConfigsForLanguage = useCallback(async () => {
+    try {
+      const files = await window.cupibot.listJsonConfigs();
+      setConfigs((prev) => {
+        const decision = reconcileConfigsOnLanguageSwitch(
+          prev,
+          files,
+          rawMapRef.current,
+          dirtyRef.current,
+        );
+        if (decision.action === "reload") {
+          void loadAll();
+          return prev;
+        }
+        return decision.configs;
+      });
+    } catch {
+      // ignore background refresh error
+    }
+  }, [loadAll]);
+
   useEffect(() => {
-    void window.cupibot.listJsonConfigs().then((files) => {
-      setConfigs((prev) => (prev.length === 0 ? prev : files));
-    }).catch(() => {});
-  }, [language]);
+    void syncConfigsForLanguage();
+  }, [language, syncConfigsForLanguage]);
+
+  useEffect(() => {
+    const onPersisted = () => {
+      void syncConfigsForLanguage();
+    };
+    window.addEventListener(UI_LANGUAGE_PERSISTED_EVENT, onPersisted);
+    return () => window.removeEventListener(UI_LANGUAGE_PERSISTED_EVENT, onPersisted);
+  }, [syncConfigsForLanguage]);
 
   const markDirty = () => {
     setDirty(true);
@@ -250,6 +287,7 @@ export function PreferencesPage() {
     { id: "excludedNames", label: `${t.preferences.tabs.excludedNames} (${excludedNames.length})` },
     { id: "persona", label: t.preferences.tabs.persona },
     { id: "personalContext", label: `${t.preferences.tabs.personalContext} (${contextEntries.length})` },
+    { id: "playground", label: t.preferences.tabs.playground },
   ];
 
   const handleVisualTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -432,6 +470,8 @@ export function PreferencesPage() {
                 }}
               />
             )}
+
+            {tab === "playground" && <AiPlaygroundPanel />}
           </div>
         </>
       )}

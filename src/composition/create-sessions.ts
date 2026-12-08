@@ -15,6 +15,8 @@ import { createAiClient } from "../infrastructure/ai/providers/provider-factory.
 import { ConversationStore } from "../infrastructure/storage/conversation-store.js";
 import { PersonalContextStore } from "../infrastructure/storage/personal-context-store.js";
 import { InstagramStore } from "../infrastructure/storage/instagram-store.js";
+import { PendingReplyStore } from "../infrastructure/storage/pending-reply-store.js";
+import { ProfileSnapshotStore } from "../infrastructure/storage/profile-snapshot-store.js";
 import { UnmatchStore } from "../infrastructure/storage/unmatch-store.js";
 import { createChatPage } from "./create-pages.js";
 
@@ -37,6 +39,8 @@ export function createChatSession(
     new UnmatchStore(),
     chatConfig,
     sessionConfig,
+    new PendingReplyStore(),
+    new ProfileSnapshotStore(),
   );
 }
 
@@ -57,6 +61,7 @@ export function createAnalysisSession(
     aiClient,
     appConfig.ai.chatModel,
     analysisConfig,
+    aiConfig.chat.personaName,
   );
 
   return new AnalysisSession(

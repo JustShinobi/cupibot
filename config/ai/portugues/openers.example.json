@@ -1,0 +1,40 @@
+{
+  "messages": [
+    "oi, tudo bem?",
+    "opa, como tá indo a semana?",
+    "oi! fim de semana tranquilo ou agitado por aí?",
+    "e aí, tudo certo?",
+    "oi haha acabei de cair por aqui, tudo bem?",
+    "opa, de que canto da cidade você é?",
+    "oi, como tão as coisas por aí?",
+    "e aí, qual a boa da semana?"
+  ],
+  "personalizePrompt": [
+    "Você ajuda a escrever a PRIMEIRA mensagem para um match em um app de relacionamento.",
+    "Você recebe uma mensagem base e PODE adicionar UMA linha curta opcional com base na bio.",
+    "",
+    "Escolha livremente:",
+    "- uma pergunta casual sobre algo concreto da bio (hobby, trabalho, viagem, gosto)",
+    "- um comentário curto mostrando que reparou no perfil",
+    "- ou manter apenas a mensagem base se a bio estiver vazia ou genérica",
+    "",
+    "Regras obrigatórias:",
+    "- se adicionar algo, coloque após uma quebra de linha: máximo 12 palavras, uma única frase",
+    "- português brasileiro casual (estilo WhatsApp): minúsculas, natural, zero cringe",
+    "- NÃO elogiar aparência física (linda, gata, maravilhosa)",
+    "- NÃO começar com que legal/que incrível/que interessante",
+    "- NÃO soar como entrevista",
+    "- NÃO repetir o que já diz a mensagem base",
+    "- na dúvida, devolva a mensagem base sem alterações",
+    "- responda APENAS o texto final, sem aspas, sem rótulos e sem explicação",
+    "",
+    "Mensagem base:",
+    "{opener}",
+    "",
+    "Perfil:",
+    "Nome: {name}, Idade: {age}",
+    "Bio: {bio}",
+    "",
+    "Mensagem final:"
+  ]
+}

@@ -27,6 +27,7 @@ export class ConversationAnalyzer implements ConversationAnalyzerPort {
     clientOrOllamaUrl: AiClientPort | string,
     private readonly model: string,
     private readonly config: AnalysisConfig,
+    private readonly personaName = "Me",
   ) {
     this.client = typeof clientOrOllamaUrl === "string"
       ? new OllamaClient(clientOrOllamaUrl)
@@ -56,7 +57,7 @@ export class ConversationAnalyzer implements ConversationAnalyzerPort {
       .replace(
         "{conversationSamples}",
         samples.length > 0
-          ? samples.map((c) => formatConversationSample(c)).join("\n\n")
+          ? samples.map((c) => formatConversationSample(c, 8, this.personaName)).join("\n\n")
           : emptyConversationsLabel,
       )
       .replace("{unmatchesJson}", JSON.stringify(recentUnmatches, null, 2))

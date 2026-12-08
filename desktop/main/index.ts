@@ -160,6 +160,14 @@ function registerIpcHandlers(): void {
         typeof baseUrl === "string" ? baseUrl : undefined,
       ),
   );
+  ipcMain.handle(
+    IPC_CHANNELS.CONFIG_LIST_OPENAI_MODELS,
+    (_event, apiKey: unknown, baseUrl?: unknown) =>
+      configService.listOpenAiModels(
+        typeof apiKey === "string" ? apiKey : "",
+        typeof baseUrl === "string" ? baseUrl : undefined,
+      ),
+  );
   ipcMain.handle(IPC_CHANNELS.CONFIG_LIST_JSON, () => configService.listJsonConfigs());
   ipcMain.handle(IPC_CHANNELS.CONFIG_READ_JSON, (_event, relativePath: string) =>
     configService.readJson(relativePath));
@@ -190,15 +198,57 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.DATA_DELETE_RUNTIME_QUESTION, (_event, question: unknown) => {
     dataService.deleteRuntimeQuestion(typeof question === "string" ? question : "");
   });
+  ipcMain.handle(IPC_CHANNELS.DATA_READ_PENDING_REPLIES, () => dataService.readPendingReplies());
+  ipcMain.handle(IPC_CHANNELS.DATA_APPROVE_PENDING_REPLY, (_event, input: unknown) => {
+    const payload = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    return dataService.approvePendingReply({
+      id: typeof payload.id === "string" ? payload.id : "",
+      editedMessage: typeof payload.editedMessage === "string" ? payload.editedMessage : undefined,
+    });
+  });
+  ipcMain.handle(IPC_CHANNELS.DATA_DISMISS_PENDING_REPLY, (_event, id: unknown) =>
+    dataService.dismissPendingReply(typeof id === "string" ? id : ""));
   ipcMain.handle(IPC_CHANNELS.DATA_READ_ANALYSIS, () => dataService.readAnalysisReport());
+
+  ipcMain.handle(IPC_CHANNELS.PLAYGROUND_TEST_PROFILE, (_event, input: unknown) => {
+    const payload = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    return cupibotService.testPlaygroundProfile({
+      name: typeof payload.name === "string" ? payload.name : "",
+      age: typeof payload.age === "string" ? payload.age : "",
+      bio: typeof payload.bio === "string" ? payload.bio : "",
+      photos: Array.isArray(payload.photos) ? payload.photos.map(String) : [],
+    });
+  });
+  ipcMain.handle(IPC_CHANNELS.PLAYGROUND_TEST_CHAT, (_event, input: unknown) => {
+    const payload = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const rawMsgs = Array.isArray(payload.messages) ? payload.messages : [];
+    return cupibotService.testPlaygroundChat({
+      matchName: typeof payload.matchName === "string" ? payload.matchName : "",
+      matchAge: typeof payload.matchAge === "string" ? payload.matchAge : undefined,
+      matchBio: typeof payload.matchBio === "string" ? payload.matchBio : undefined,
+      messages: rawMsgs
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+        .map((m) => ({
+          sender: m.sender === "me" ? ("me" as const) : ("them" as const),
+          content: typeof m.content === "string" ? m.content : "",
+        })),
+    });
+  });
 
   ipcMain.handle(IPC_CHANNELS.BOOTSTRAP_CHECK, () => cupibotService.checkBootstrap());
   ipcMain.handle(IPC_CHANNELS.BOOTSTRAP_RUN, () => cupibotService.runBootstrap());
 
-  ipcMain.handle(IPC_CHANNELS.CUPIBOT_RUN, async (_event, mode) => {
-    await cupibotService.run(mode);
+  ipcMain.handle(IPC_CHANNELS.CUPIBOT_RUN, async (_event, mode: unknown) => {
+    const validModes = new Set(["tinder-swipe", "tinder-chat", "bumble-swipe", "tinder-swipe-chat", "tinder-analisis"]);
+    if (typeof mode !== "string" || !validModes.has(mode)) {
+      throw new Error(`invalid app mode: ${String(mode)}`);
+    }
+    await cupibotService.run(mode as Parameters<typeof cupibotService.run>[0]);
   });
-  ipcMain.handle(IPC_CHANNELS.CUPIBOT_BROWSER_LOGIN, async (_event, platform) => {
+  ipcMain.handle(IPC_CHANNELS.CUPIBOT_BROWSER_LOGIN, async (_event, platform: unknown) => {
+    if (platform !== "tinder" && platform !== "bumble") {
+      throw new Error(`invalid browser login platform: ${String(platform)}`);
+    }
     await cupibotService.runBrowserLogin(platform);
   });
   ipcMain.handle(IPC_CHANNELS.CUPIBOT_BROWSER_SESSION_STATUS, () =>
@@ -324,6 +374,24 @@ if (gotSingleInstanceLock) {
 
     app.on("activate", () => {
       createWindow();
+    });
+  });
+
+  let shutdownComplete = false;
+  let shutdownInFlight = false;
+
+  app.on("before-quit", (event) => {
+    if (shutdownComplete) {
+      return;
+    }
+    event.preventDefault();
+    if (shutdownInFlight) {
+      return;
+    }
+    shutdownInFlight = true;
+    void cupibotService.shutdown().finally(() => {
+      shutdownComplete = true;
+      app.quit();
     });
   });
 

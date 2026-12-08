@@ -211,9 +211,28 @@ export class OllamaManager implements AiRuntimeManagerPort {
   private async pullModel(binary: string, model: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const pull = spawn(binary, ["pull", model], {
-        stdio: "inherit",
+        stdio: ["ignore", "pipe", "pipe"],
         env: this.spawnEnv(),
       });
+
+      let lastLoggedLine = "";
+      const forwardChunk = (chunk: Buffer | string) => {
+        const lines = chunk
+          .toString()
+          .split(/[\r\n]+/)
+          .map((line) => line.replace(/\x1B\[[0-9;?]*[A-Za-z]/g, "").trim())
+          .filter(Boolean);
+
+        for (const line of lines) {
+          if (line !== lastLoggedLine) {
+            lastLoggedLine = line;
+            console.log(`[AI] ${line}`);
+          }
+        }
+      };
+
+      pull.stdout?.on("data", forwardChunk);
+      pull.stderr?.on("data", forwardChunk);
 
       pull.on("error", (error) => {
         reject(new Error(`ollama pull ${model}: ${error.message}`));

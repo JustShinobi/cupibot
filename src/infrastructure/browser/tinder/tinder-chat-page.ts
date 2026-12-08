@@ -22,6 +22,7 @@ export class TinderChatPage implements ChatPagePort {
     const tabSelectors = [
       CHAT_SELECTORS.messagesTabEn,
       CHAT_SELECTORS.messagesTabPt,
+      CHAT_SELECTORS.messagesTabEs,
       CHAT_SELECTORS.messagesTabFallback,
     ];
 
@@ -274,7 +275,7 @@ export class TinderChatPage implements ChatPagePort {
       let chatTextarea = null;
       for (const ta of textareas) {
         const ph = (ta.placeholder || "").toLowerCase();
-        if (ph.includes("message") || ph.includes("mensagem") || ph.includes("type")) {
+        if (ph.includes("message") || ph.includes("mensagem") || ph.includes("mensaje") || ph.includes("type") || ph.includes("escribe")) {
           chatTextarea = ta;
           break;
         }
@@ -339,7 +340,7 @@ export class TinderChatPage implements ChatPagePort {
       let chatTextarea = null;
       for (const ta of textareas) {
         const ph = (ta.placeholder || "").toLowerCase();
-        if (ph.includes("message") || ph.includes("mensagem") || ph.includes("type")) {
+        if (ph.includes("message") || ph.includes("mensagem") || ph.includes("mensaje") || ph.includes("type") || ph.includes("escribe")) {
           chatTextarea = ta;
           break;
         }

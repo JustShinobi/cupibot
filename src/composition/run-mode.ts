@@ -15,6 +15,8 @@ import {
   AiConsultationError,
   isAiConsultationError,
 } from "../infrastructure/ai/ai-error.js";
+import { markBrowserSessionVerified } from "../infrastructure/persistence/session-storage.js";
+import { ProfileSnapshotStore } from "../infrastructure/storage/profile-snapshot-store.js";
 import { registerShutdownHandler } from "../application/shutdown-coordinator.js";
 import { createChatSession } from "./create-sessions.js";
 import { createSwipePage } from "./create-pages.js";
@@ -52,9 +54,10 @@ export async function runSwipeSession(
   const onSwipeScreen = await swipePage.isOnSwipeScreen();
 
   if (!onSwipeScreen) {
-    console.log("[CupiBot] warning: swipe screen not detected, proceeding anyway");
+    console.log("[CupiBot] warning: swipe screen not immediately detected, checking block state...");
   } else {
     console.log("[CupiBot] swipe screen detected");
+    markBrowserSessionVerified(platform, true);
   }
 
   const delayCalculator = new DelayCalculator(
@@ -111,6 +114,7 @@ export async function runSwipeSession(
     chatBreak,
     onChatBreakStart,
     onChatBreakEnd,
+    new ProfileSnapshotStore(),
   );
 
   wireAbortSignal(signal, [
@@ -128,11 +132,11 @@ export async function runSwipeSession(
     const swipeResult = await session.run();
     statsTracker.finish();
 
-    const reason: CupiBotExitReason = swipeResult.reason === "out_of_likes"
-      ? "out_of_likes"
-      : swipeResult.reason === "aborted"
-        ? "aborted"
-        : "completed";
+    if (swipeResult.reason === "login_required") {
+      markBrowserSessionVerified(platform, false);
+    }
+
+    const reason: CupiBotExitReason = swipeResult.reason;
 
     return { reason, stats: statsTracker.fullSummary() };
   } catch (error) {

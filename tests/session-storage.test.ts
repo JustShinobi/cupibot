@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDataDir, setDataDir } from "../src/config/data-dir.js";
-import { resolveUserDataDir, browserSessionExists } from "../src/infrastructure/persistence/session-storage.js";
+import {
+  browserSessionExists,
+  isBrowserSessionAuthenticated,
+  markBrowserSessionVerified,
+  resolveUserDataDir,
+} from "../src/infrastructure/persistence/session-storage.js";
 import { createTempDir, removeTempDir } from "./helpers/temp-dir.js";
 
 describe("resolveUserDataDir", () => {
@@ -41,5 +46,15 @@ describe("resolveUserDataDir", () => {
     fs.mkdirSync(path.join(dir, "Default"), { recursive: true });
 
     expect(browserSessionExists("tinder")).toBe(true);
+    expect(isBrowserSessionAuthenticated("tinder")).toBe(true);
+
+    markBrowserSessionVerified("tinder", false);
+    expect(browserSessionExists("tinder")).toBe(true);
+    expect(isBrowserSessionAuthenticated("tinder")).toBe(false);
+
+    markBrowserSessionVerified("tinder", true);
+    expect(isBrowserSessionAuthenticated("tinder")).toBe(true);
+
+    expect(() => resolveUserDataDir("../escape" as unknown as "tinder")).toThrow(/Invalid platform/);
   });
 });

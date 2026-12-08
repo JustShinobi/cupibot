@@ -70,13 +70,22 @@ export function CommandCenterPage() {
     return map;
   }, [envVars]);
 
-  const isGemini = bootstrap?.aiProvider === "gemini";
-  const aiReady = isGemini
+  const providerId = bootstrap?.aiProvider ?? "ollama";
+  const providerLabel = providerId === "gemini"
+    ? "Gemini"
+    : providerId === "openai"
+      ? "OpenAI"
+      : "Ollama";
+  const aiReady = providerId === "gemini"
     ? Boolean(bootstrap?.geminiApiKeyConfigured && bootstrap.geminiModelsConfigured)
-    : Boolean(bootstrap?.ollama);
-  const activeModelName = isGemini
+    : providerId === "openai"
+      ? Boolean(bootstrap?.openAiConfigured)
+      : Boolean(bootstrap?.ollama);
+  const activeModelName = providerId === "gemini"
     ? (envMap.get("GEMINI_SWIPE_MODEL") || "Gemini")
-    : (envMap.get("SWIPE_MODEL") || "Ollama");
+    : providerId === "openai"
+      ? (envMap.get("OPENAI_SWIPE_MODEL") || "OpenAI")
+      : (envMap.get("SWIPE_MODEL") || "Ollama");
 
   const minSwipes = parseEnvNumber(
     envMap.get(activePlatform === "bumble" ? "BUMBLE_MIN_SWIPES" : "TINDER_MIN_SWIPES"),
@@ -92,6 +101,7 @@ export function CommandCenterPage() {
     ?? (activePlatform === "tinder" ? "true" : "false")
   ) === "true";
   const dryRun = envMap.get("CHAT_DRY_RUN") === "true";
+  const copilotOn = envMap.get("CHAT_COPILOT") === "true";
 
   const platformModes: Record<PlatformId, Array<{ mode: AppMode; label: string; desc: string; icon: ReactNode }>> = {
     tinder: [
@@ -180,7 +190,7 @@ export function CommandCenterPage() {
           </span>
           <span className={`status-pill ${aiReady ? "ok" : "bad"}`}>
             <span className="status-dot" />
-            {isGemini ? "Gemini" : "Ollama"} ({activeModelName}) · {aiReady ? t.command.aiReady : t.command.aiNeedsConfig}
+            {providerLabel} ({activeModelName}) · {aiReady ? t.command.aiReady : t.command.aiNeedsConfig}
           </span>
           <span className={`status-pill ${sessions?.tinder ? "ok" : "warn"}`}>
             <span className="status-dot" />
@@ -324,9 +334,39 @@ export function CommandCenterPage() {
                 <span className="meta-tag">{t.command.swipesRange(minSwipes, maxSwipes)}</span>
                 <span className="meta-tag">{t.command.minScoreBadge(minScore)}</span>
                 <span className="meta-tag">{openerEnabled ? t.command.openerOn : t.command.openerOff}</span>
+                {copilotOn && <span className="meta-tag">{t.command.copilotBadge}</span>}
                 {dryRun && <span className="meta-tag meta-tag--warn">{t.command.dryRunBadge}</span>}
               </div>
             </div>
+
+            {(!aiReady || !platformHasSession) && (
+              <div className="callout callout--info" style={{ marginTop: 10 }}>
+                <Icons.Sparkles size={15} />
+                <div>
+                  <strong>{t.command.onboardingTitle}</strong>
+                  <div className="actions-row" style={{ marginTop: 6 }}>
+                    <Link to="/settings" className="button secondary compact-btn">
+                      {aiReady ? <Icons.Check size={13} /> : <Icons.Cpu size={13} />}
+                      {t.command.onboardingStepAi}
+                    </Link>
+                    <Link to="/preferences" className="button secondary compact-btn">
+                      <Icons.Sliders size={13} />
+                      {t.command.onboardingStepPrefs}
+                    </Link>
+                    {!platformHasSession && (
+                      <button
+                        type="button"
+                        className="secondary compact-btn"
+                        onClick={() => openLoginFor(activePlatform)}
+                      >
+                        <Icons.ExternalLink size={13} />
+                        {t.command.onboardingStepLogin}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {!platformHasSession && (
               <div className="callout callout--warn">

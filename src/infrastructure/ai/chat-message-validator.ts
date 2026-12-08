@@ -47,6 +47,18 @@ export function validateChatMessage(
     violations.push("robotic opener: me encanta/gusta/parece");
   }
 
+  if (/^(?:adorei\s+saber|adoraria\s+saber|fico\s+feliz\s+em\s+saber)\b/i.test(message.trim())) {
+    violations.push("robotic opener: adorei/adoraria saber");
+  }
+
+  if (
+    /^(?:that'?s\s+(?:so\s+)?(?:awesome|amazing|cool|interesting|wonderful)[!,]|how\s+(?:interesting|exciting|wonderful)[!,]|i'?d\s+love\s+to\s+(?:know|hear))\b/i.test(
+      message.trim(),
+    )
+  ) {
+    violations.push("robotic opener: generic AI enthusiasm");
+  }
+
   if (lastThemMessage) {
     const themWords = lastThemMessage.toLowerCase().split(/\s+/).filter((w) => w.length > 4);
     const echoCount = themWords.filter((w) => lower.includes(w)).length;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import type { ConversationListItem } from "../../../shared/ipc.js";
+import type { ConversationListItem, PendingReplyEntry } from "../../../shared/ipc.js";
+import { CopilotQueuePanel } from "../components/CopilotQueuePanel";
 import { Icons } from "../components/Icons";
 import { MarkdownView } from "../components/MarkdownView";
 import { PageShell } from "../components/PageShell";
@@ -11,7 +12,13 @@ import { useI18n } from "../context/I18nContext";
 import { useSession } from "../context/SessionContext";
 import { formatDateTime, notifyPendingQuestionsChanged } from "../utils/format";
 
-type ActivityTab = "overview" | "conversations" | "pendingQuestions" | "instagrams" | "unmatches";
+type ActivityTab =
+  | "overview"
+  | "conversations"
+  | "copilotQueue"
+  | "pendingQuestions"
+  | "instagrams"
+  | "unmatches";
 
 interface ParsedMetrics {
   totalConversations?: number;
@@ -30,6 +37,7 @@ export function ActivityDataPage() {
   const [instagrams, setInstagrams] = useState<Array<Record<string, string>>>([]);
   const [unmatches, setUnmatches] = useState<Array<Record<string, unknown>>>([]);
   const [runtime, setRuntime] = useState<RuntimeQuestionItem[]>([]);
+  const [copilotDrafts, setCopilotDrafts] = useState<PendingReplyEntry[]>([]);
   const [analysisMarkdown, setAnalysisMarkdown] = useState<string | null>(null);
   const [analysisMetrics, setAnalysisMetrics] = useState<ParsedMetrics | null>(null);
   const [copiedHandle, setCopiedHandle] = useState<string | null>(null);
@@ -67,17 +75,21 @@ export function ActivityDataPage() {
     setLoadError("");
 
     try {
-      const [convList, igList, unmatchList, runtimeList, report] = await Promise.all([
+      const [convList, igList, unmatchList, runtimeList, pendingReplies, report] = await Promise.all([
         window.cupibot.listConversations(),
         window.cupibot.readInstagrams(),
         window.cupibot.readUnmatches(),
         window.cupibot.readRuntimeContext(),
+        window.cupibot.readPendingReplies
+          ? window.cupibot.readPendingReplies()
+          : Promise.resolve([]),
         window.cupibot.readAnalysisReport(),
       ]);
 
       setConversations(convList);
       setInstagrams(igList as Array<Record<string, string>>);
       setUnmatches(unmatchList as Array<Record<string, unknown>>);
+      setCopilotDrafts(pendingReplies);
       setRuntime(
         (runtimeList as Array<Record<string, string>>).map((item) => ({
           question: String(item.question ?? ""),
@@ -129,9 +141,20 @@ export function ActivityDataPage() {
   const activeConversation = conversations.find((c) => c.fileName === selectedFile);
   const reportText = analysisMarkdown ?? lastResult?.analysis?.reportMarkdown ?? null;
   const replyRate = analysisMetrics?.replyRatePercent ?? lastResult?.analysis?.metrics.replyRatePercent;
+  const copilotPendingCount = useMemo(
+    () => copilotDrafts.filter((item) => item.status === "pending").length,
+    [copilotDrafts],
+  );
+
   const tabItems: ReadonlyArray<{ id: ActivityTab; label: string }> = [
     { id: "overview", label: t.activity.tabs.overview },
     { id: "conversations", label: `${t.activity.tabs.conversations} (${conversations.length})` },
+    {
+      id: "copilotQueue",
+      label: copilotPendingCount > 0
+        ? `${t.activity.tabs.copilotQueue} (${copilotPendingCount})`
+        : t.activity.tabs.copilotQueue,
+    },
     {
       id: "pendingQuestions",
       label: pendingCount > 0
@@ -156,11 +179,10 @@ export function ActivityDataPage() {
     }
   };
 
-  const copyHandle = async (handle: string) => {
-    const formatted = handle.startsWith("@") ? handle : `@${handle}`;
+  const copyHandle = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(formatted);
-      setCopiedHandle(handle);
+      await navigator.clipboard.writeText(value);
+      setCopiedHandle(value);
       window.setTimeout(() => setCopiedHandle(null), 1400);
     } catch {
       // clipboard unavailable
@@ -325,6 +347,10 @@ export function ActivityDataPage() {
           )
         )}
 
+        {tab === "copilotQueue" && (
+          <CopilotQueuePanel items={copilotDrafts} onRefresh={refreshAll} />
+        )}
+
         {tab === "pendingQuestions" && (
           <PendingQuestionsPanel items={runtime} onRefresh={refreshAll} />
         )}
@@ -341,6 +367,7 @@ export function ActivityDataPage() {
                 <thead>
                   <tr>
                     <th scope="col">{t.activity.headers.name}</th>
+                    <th scope="col">{t.activity.headers.channel}</th>
                     <th scope="col">{t.activity.headers.handle}</th>
                     <th scope="col">{t.activity.headers.date}</th>
                     <th scope="col" />
@@ -348,19 +375,28 @@ export function ActivityDataPage() {
                 </thead>
                 <tbody>
                   {instagrams.map((item, idx) => {
-                    const clean = String(item.handle ?? "").replace(/^@+/, "").trim();
+                    const isWpp = String(item.kind ?? "instagram").toLowerCase() === "whatsapp";
+                    const rawHandle = String(item.handle ?? "").trim();
+                    const clean = isWpp ? rawHandle : rawHandle.replace(/^@+/, "");
+                    const digits = rawHandle.replace(/\D/g, "");
+                    const href = isWpp
+                      ? `https://wa.me/${encodeURIComponent(digits)}`
+                      : `https://instagram.com/${encodeURIComponent(clean)}`;
                     return (
                       <tr key={`${clean}-${idx}`}>
                         <td><strong>{item.name}</strong></td>
                         <td>
+                          <span className="meta-tag">{isWpp ? "WhatsApp" : "Instagram"}</span>
+                        </td>
+                        <td>
                           {clean ? (
                             <a
-                              href={`https://instagram.com/${encodeURIComponent(clean)}`}
+                              href={href}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="handle-link"
                             >
-                              @{clean}
+                              {isWpp ? clean : `@${clean}`}
                               <Icons.ExternalLink size={12} />
                             </a>
                           ) : (
@@ -372,10 +408,10 @@ export function ActivityDataPage() {
                           <button
                             type="button"
                             className="secondary compact-btn"
-                            onClick={() => { void copyHandle(clean); }}
+                            onClick={() => { void copyHandle(isWpp ? clean : `@${clean}`); }}
                           >
                             <Icons.Copy size={13} />
-                            {copiedHandle === clean ? t.common.copied : t.common.copy}
+                            {copiedHandle === (isWpp ? clean : `@${clean}`) ? t.common.copied : t.common.copy}
                           </button>
                         </td>
                       </tr>

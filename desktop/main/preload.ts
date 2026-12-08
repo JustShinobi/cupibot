@@ -11,6 +11,8 @@ const api: CupiBotApi = {
   setUiLanguage: (language) => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_SET_UI_LANGUAGE, language),
   listGeminiModels: (apiKey, baseUrl) =>
     ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_GEMINI_MODELS, apiKey, baseUrl),
+  listOpenAiModels: (apiKey, baseUrl) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_OPENAI_MODELS, apiKey, baseUrl),
   listJsonConfigs: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_JSON),
   readJson: (relativePath) => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_READ_JSON, relativePath),
   writeJson: (relativePath, content) =>
@@ -27,7 +29,16 @@ const api: CupiBotApi = {
     ipcRenderer.invoke(IPC_CHANNELS.DATA_ANSWER_RUNTIME_QUESTION, input),
   deleteRuntimeQuestion: (question) =>
     ipcRenderer.invoke(IPC_CHANNELS.DATA_DELETE_RUNTIME_QUESTION, question),
+  readPendingReplies: () => ipcRenderer.invoke(IPC_CHANNELS.DATA_READ_PENDING_REPLIES),
+  approvePendingReply: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DATA_APPROVE_PENDING_REPLY, input),
+  dismissPendingReply: (id) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DATA_DISMISS_PENDING_REPLY, id),
   readAnalysisReport: () => ipcRenderer.invoke(IPC_CHANNELS.DATA_READ_ANALYSIS),
+  testPlaygroundProfile: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYGROUND_TEST_PROFILE, input),
+  testPlaygroundChat: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLAYGROUND_TEST_CHAT, input),
   checkBootstrap: () => ipcRenderer.invoke(IPC_CHANNELS.BOOTSTRAP_CHECK),
   runBootstrap: () => ipcRenderer.invoke(IPC_CHANNELS.BOOTSTRAP_RUN),
   runCupiBot: (mode: AppMode) => ipcRenderer.invoke(IPC_CHANNELS.CUPIBOT_RUN, mode),

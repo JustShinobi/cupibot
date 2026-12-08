@@ -56,7 +56,7 @@ export function detectUnmatches(
       lastMessageSender: lastMsg?.sender ?? "me",
       lastMessageContent: lastMsg?.content.substring(0, 200) ?? "",
       totalMessages: conversation.messages.length,
-      hadInstagram: deps.instagramStore.hasInstagram(key),
+      hadInstagram: deps.instagramStore.hasInstagram(entry.platformId || key, entry.name),
     });
 
     console.log(

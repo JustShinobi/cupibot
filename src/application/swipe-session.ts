@@ -5,13 +5,21 @@ import {
   type MatchHandlerPort,
   type ProfileClassifierPort,
   type ProfileInfo,
+  type ProfileSnapshotStorePort,
   type SessionConfig,
   type StatsTrackerPort,
   type SwipePagePort,
 } from "../domain/types.js";
 import { isAiContentBlockedError } from "../infrastructure/ai/ai-error.js";
 
-export type SwipeExitReason = "completed" | "aborted" | "out_of_likes";
+export type SwipeExitReason =
+  | "completed"
+  | "aborted"
+  | "out_of_likes"
+  | "login_required"
+  | "captcha_blocked"
+  | "empty_stack"
+  | "extract_circuit_breaker";
 
 export interface SwipeRunResult {
   reason: SwipeExitReason;
@@ -31,6 +39,7 @@ export class SwipeSession {
     private readonly chatBreak: ChatBreakPort | null,
     private readonly onChatBreakStart: (() => Promise<void>) | null = null,
     private readonly onChatBreakEnd: (() => Promise<void>) | null = null,
+    private readonly profileSnapshotStore: ProfileSnapshotStorePort | null = null,
   ) {}
 
   abort(): void {
@@ -52,8 +61,10 @@ export class SwipeSession {
   async run(): Promise<SwipeRunResult> {
     let totalSwipes = 0;
     let batchSwipes = 0;
+    let consecutiveExtractFailures = 0;
     let batchSize = this.delayCalculator.nextBatchSize();
     let exitReason: SwipeExitReason = "completed";
+    const maxExtractFailures = this.config.maxConsecutiveExtractFailures ?? 0;
 
     const restBreakPoints = this.generateRestBreakPoints();
 
@@ -80,7 +91,37 @@ export class SwipeSession {
         break;
       }
 
-      const { direction, profile } = await this.resolveDirection();
+      const blockState = await this.swipePage.detectBlockState?.();
+      if (blockState === "login_required") {
+        console.error("[Session] session stopped: account is not logged in (open Connect Account first)");
+        exitReason = "login_required";
+        break;
+      }
+      if (blockState === "captcha") {
+        console.error("[Session] session stopped: CAPTCHA / human verification detected in browser");
+        exitReason = "captcha_blocked";
+        break;
+      }
+      if (blockState === "empty_stack") {
+        console.log("[Session] session stopped: no new profiles available around you");
+        exitReason = "empty_stack";
+        break;
+      }
+
+      const { direction, profile, extractFailed } = await this.resolveDirection();
+
+      if (extractFailed) {
+        consecutiveExtractFailures++;
+        if (maxExtractFailures > 0 && consecutiveExtractFailures >= maxExtractFailures) {
+          console.error(
+            `[Session] circuit breaker triggered after ${consecutiveExtractFailures} consecutive unreadable cards`,
+          );
+          exitReason = "extract_circuit_breaker";
+          break;
+        }
+      } else {
+        consecutiveExtractFailures = 0;
+      }
 
       const viewDelay = this.delayCalculator.viewingDelay();
 
@@ -93,6 +134,17 @@ export class SwipeSession {
 
         if (direction === SwipeDirection.RIGHT) {
           this.lastRightProfile = profile;
+
+          const settleMs = this.config.postLikeMatchCheckMs ?? 0;
+          if (settleMs > 0 && !this.aborted) {
+            await this.pause(settleMs);
+            const stopAfterMatch = await this.matchHandler.handlePopups(profile);
+            if (stopAfterMatch) {
+              console.log("[Session] session stopped: out of likes");
+              exitReason = "out_of_likes";
+              break;
+            }
+          }
         }
 
         totalSwipes++;
@@ -214,6 +266,7 @@ export class SwipeSession {
   private async resolveDirection(): Promise<{
     direction: SwipeDirection;
     profile: ProfileInfo | null;
+    extractFailed: boolean;
   }> {
     const profile = await this.swipePage.extractProfileInfo();
 
@@ -222,13 +275,15 @@ export class SwipeSession {
         ? SwipeDirection.RIGHT
         : SwipeDirection.LEFT;
 
-      return { direction, profile: null };
+      return { direction, profile: null, extractFailed: true };
     }
 
     let result;
 
     try {
-      result = await this.classifier.classify(profile);
+      result = this.classifier.classifyDetailed
+        ? await this.classifier.classifyDetailed(profile)
+        : await this.classifier.classify(profile);
     } catch (error) {
       if (isAiContentBlockedError(error)) {
         this.statsTracker.recordError();
@@ -239,7 +294,7 @@ export class SwipeSession {
           `[AI] profile blocked by safety filter (${error.message}), applying ON_EXTRACT_FAILURE=${this.config.onExtractFailure}`,
         );
 
-        return { direction: fallback, profile };
+        return { direction: fallback, profile, extractFailed: false };
       }
 
       throw error;
@@ -248,10 +303,22 @@ export class SwipeSession {
     if (!result.approved) {
       this.statsTracker.recordFiltered(result.rejectedBy!);
 
-      return { direction: SwipeDirection.LEFT, profile };
+      return { direction: SwipeDirection.LEFT, profile, extractFailed: false };
     }
 
-    return { direction: SwipeDirection.RIGHT, profile };
+    if (profile.name.trim()) {
+      this.profileSnapshotStore?.save({
+        name: profile.name.trim(),
+        age: profile.age,
+        bio: profile.bio,
+        score: result.score,
+        reason: result.reason,
+        visualHook: result.visualHook,
+        capturedAt: new Date().toISOString(),
+      });
+    }
+
+    return { direction: SwipeDirection.RIGHT, profile, extractFailed: false };
   }
 
   private async performSwipe(direction: SwipeDirection): Promise<void> {

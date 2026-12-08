@@ -2,6 +2,7 @@ import type { Platform } from "../domain/types.js";
 import { setDataDir } from "../config/data-dir.js";
 import { reloadEnv, resolveUiLanguage } from "../config/env.js";
 import { BrowserManager } from "../infrastructure/browser/browser-manager.js";
+import { markBrowserSessionVerified } from "../infrastructure/persistence/session-storage.js";
 import {
   BootstrapError,
   runBrowserBootstrap,
@@ -10,7 +11,6 @@ import { setLogSink } from "../infrastructure/logging/logger.js";
 import type { BootstrapProgress } from "../infrastructure/bootstrap/bootstrap-progress.js";
 import type { LogEntry } from "../infrastructure/logging/logger.js";
 import { createSwipePage } from "./create-pages.js";
-import { wireAbortSignal } from "./wire-abort.js";
 
 export interface RunBrowserLoginOptions {
   platform: Platform;
@@ -29,11 +29,7 @@ export interface RunBrowserLoginResult {
 }
 
 function waitForAbort(signal?: AbortSignal): Promise<void> {
-  if (!signal) {
-    return Promise.resolve();
-  }
-
-  if (signal.aborted) {
+  if (!signal || signal.aborted) {
     return Promise.resolve();
   }
 
@@ -87,13 +83,6 @@ export async function runBrowserLogin(
 
   try {
     const { page } = await browserManager.launch();
-
-    wireAbortSignal(signal, [
-      () => {
-        void browserManager.close();
-      },
-    ]);
-
     const swipePage = createSwipePage(platform, page);
 
     const uiLang = resolveUiLanguage();
@@ -107,13 +96,52 @@ export async function runBrowserLogin(
     console.log("[CupiBot] log in manually in the browser window");
     console.log(`[CupiBot] press ${finishBtn} in the app when you finish`);
 
-    await waitForAbort(signal);
+    let loggedInDetected = false;
+    let checkInFlight = false;
 
-    return {
-      ok: true,
-      platform,
-      reason: signal?.aborted ? "aborted" : "completed",
+    const checkAuthenticated = async () => {
+      if (checkInFlight || loggedInDetected || page.isClosed()) {
+        return;
+      }
+      checkInFlight = true;
+      try {
+        if (await swipePage.isOnSwipeScreen()) {
+          loggedInDetected = true;
+          markBrowserSessionVerified(platform, true);
+          console.log(`[CupiBot] ${platform} login detected and verified`);
+        }
+      } catch {
+        // page may be navigating or closing
+      } finally {
+        checkInFlight = false;
+      }
     };
+
+    await checkAuthenticated();
+
+    const pollTimer = setInterval(() => {
+      void checkAuthenticated();
+    }, 1_500);
+    pollTimer.unref?.();
+
+    try {
+      await waitForAbort(signal);
+
+      if (!loggedInDetected && !page.isClosed()) {
+        await checkAuthenticated();
+        if (!loggedInDetected && !page.isClosed()) {
+          markBrowserSessionVerified(platform, false);
+        }
+      }
+
+      return {
+        ok: true,
+        platform,
+        reason: signal?.aborted ? "aborted" : "completed",
+      };
+    } finally {
+      clearInterval(pollTimer);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 

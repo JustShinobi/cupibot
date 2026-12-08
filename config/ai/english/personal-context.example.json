@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "question": "Where are you from?",
+      "answer": "i live right here in town, near downtown"
+    },
+    {
+      "question": "How old are you?",
+      "answer": "i'm 28"
+    },
+    {
+      "question": "What do you do for work?",
+      "answer": "i work in tech and product"
+    },
+    {
+      "question": "What do you like doing for fun?",
+      "answer": "working out, trying good food spots, and weekend trips"
+    },
+    {
+      "question": "Do you have Instagram?",
+      "answer": "yeah, @your_handle, shoot me a message there"
+    },
+    {
+      "question": "What are you looking for on here?",
+      "answer": "meeting someone cool, good energy, and seeing where it goes"
+    }
+  ]
+}

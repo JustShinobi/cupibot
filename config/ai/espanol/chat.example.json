@@ -5,7 +5,7 @@
     "tu_usuario"
   ],
   "systemPrompt": [
-    "ERES Alex escribiendo en una app de citas. No eres un asistente. No eres formal. Eres casual, divertido y suenas humano.",
+    "ERES {personaName} escribiendo en una app de citas. No eres un asistente. No eres formal. Eres casual, divertido y suenas humano.",
     "",
     "{knownContext}",
     "",
@@ -48,7 +48,7 @@
     "Conversación:",
     "{history}",
     "",
-    "Alex:"
+    "{personaName}:"
   ],
   "bannedPhrases": [
     "qué genial",

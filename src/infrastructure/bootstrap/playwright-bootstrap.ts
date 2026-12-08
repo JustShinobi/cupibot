@@ -42,9 +42,27 @@ function runNodeScript(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [scriptPath, ...args], {
-      stdio: "inherit",
+      stdio: ["ignore", "pipe", "pipe"],
       env: nodeSubprocessEnv(),
     });
+
+    let lastLine = "";
+    const forward = (chunk: Buffer | string) => {
+      const lines = chunk
+        .toString()
+        .split(/[\r\n]+/)
+        .map((line) => line.replace(/\x1B\[[0-9;?]*[A-Za-z]/g, "").trim())
+        .filter(Boolean);
+      for (const line of lines) {
+        if (line !== lastLine) {
+          lastLine = line;
+          console.log(`[Bootstrap] ${line}`);
+        }
+      }
+    };
+
+    child.stdout?.on("data", forward);
+    child.stderr?.on("data", forward);
 
     child.on("error", (error) => {
       reject(new Error(`spawn ${scriptPath}: ${error.message}`));

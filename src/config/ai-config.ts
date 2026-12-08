@@ -1,25 +1,76 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { PersonalContextEntry } from "../domain/types.js";
+import type { PersonalContextEntry, UiLanguage } from "../domain/types.js";
 import { resolveDataPath } from "./data-dir.js";
-import { envBool, envInt, envString } from "./env.js";
+import { envBool, envInt, envString, resolveUiLanguage } from "./env.js";
 
 const AI_DIR = () => resolveDataPath("config", "ai");
 const DEFAULT_BEAUTY_MIN_SCORE = 6;
 
-export function resolveAiLanguage(): string {
-  return envString("AI_LANGUAGE", "espanol").toLowerCase();
+export function canonicalAiLanguageForUi(
+  uiLanguage: UiLanguage = resolveUiLanguage(),
+): "portugues" | "espanol" | "english" {
+  if (uiLanguage === "es") return "espanol";
+  if (uiLanguage === "en") return "english";
+  return "portugues";
 }
 
-function resolveAiLanguageDir(): string {
-  const lang = resolveAiLanguage();
-  const dir = path.join(AI_DIR(), lang);
+export function normalizeAiLanguageKey(rawValue: string): string {
+  const cleaned = rawValue.trim().toLowerCase();
 
-  if (!fs.existsSync(dir)) {
-    throw new Error(`AI config not found for AI_LANGUAGE="${lang}" at ${dir}`);
+  if (!cleaned || cleaned === "auto") {
+    return canonicalAiLanguageForUi();
   }
 
-  return dir;
+  if (cleaned === "pt" || cleaned === "pt-br" || cleaned === "pt_br" || cleaned === "português") {
+    return "portugues";
+  }
+
+  if (cleaned === "es" || cleaned.startsWith("es-") || cleaned === "español") {
+    return "espanol";
+  }
+
+  if (cleaned === "en" || cleaned.startsWith("en-")) {
+    return "english";
+  }
+
+  return cleaned;
+}
+
+export function resolveAiLanguage(overrideRaw?: string): string {
+  const raw = overrideRaw ?? envString("AI_LANGUAGE", "auto");
+  return normalizeAiLanguageKey(raw);
+}
+
+const SAFE_AI_LANG_DIR_RE = /^[a-z0-9_-]+$/i;
+
+export function resolveAiLanguageDir(): string {
+  const rawSetting = envString("AI_LANGUAGE", "auto").trim().toLowerCase();
+  const lang = resolveAiLanguage();
+
+  if (!SAFE_AI_LANG_DIR_RE.test(lang)) {
+    throw new Error(`Invalid AI_LANGUAGE="${lang}": must contain only letters, digits, hyphens, or underscores`);
+  }
+
+  const baseDir = path.resolve(AI_DIR());
+  const dir = path.resolve(baseDir, lang);
+  if (path.dirname(dir) !== baseDir) {
+    throw new Error(`Invalid AI_LANGUAGE="${lang}": path traversal denied`);
+  }
+
+  if (fs.existsSync(dir)) {
+    return dir;
+  }
+
+  if (!rawSetting || rawSetting === "auto") {
+    const fallbackDir = path.join(baseDir, "espanol");
+
+    if (fs.existsSync(fallbackDir)) {
+      return fallbackDir;
+    }
+  }
+
+  throw new Error(`AI config not found for AI_LANGUAGE="${lang}" at ${dir}`);
 }
 
 export interface GenderFilterConfig {
@@ -40,6 +91,9 @@ export interface BeautyFilterConfig {
   enabled: boolean;
   minScore: number;
   scoringPrompt: string;
+  preferredTraits?: string;
+  dealbreakers?: string;
+  singlePassVision?: boolean;
   temperature: number;
   timeoutMs: number;
 }
@@ -191,6 +245,10 @@ export function loadAiConfig(): AiConfigBundle {
       ...beautyFilter,
       enabled: envBool("BEAUTY_FILTER_ENABLED", beautyFilter.enabled),
       minScore: envInt("BEAUTY_MIN_SCORE", DEFAULT_BEAUTY_MIN_SCORE),
+      singlePassVision: envBool(
+        "VISION_SINGLE_PASS",
+        beautyFilter.singlePassVision ?? true,
+      ),
     },
     excludedNames: { names: [...normalizedNames] },
     openers,

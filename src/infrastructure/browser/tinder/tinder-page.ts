@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import type { SwipePagePort, ProfileInfo } from "../../../domain/types.js";
+import type { SwipePagePort, ProfileInfo, SwipeBlockState } from "../../../domain/types.js";
 import { SELECTORS } from "./selectors.js";
 
 const TINDER_URL = "https://tinder.com/app/recs";
@@ -140,6 +140,31 @@ export class TinderPage implements SwipePagePort {
     }
   }
 
+  async detectBlockState(): Promise<SwipeBlockState | null> {
+    try {
+      if (await this.findAnyVisible([SELECTORS.captchaIframe, SELECTORS.captchaText])) {
+        return "captcha";
+      }
+
+      if (await this.findAnyVisible([SELECTORS.emptyStackText])) {
+        return "empty_stack";
+      }
+
+      const onSwipe = await this.isOnSwipeScreen();
+      if (!onSwipe) {
+        const url = this.page.url();
+        const hasLoginButton = await this.findAnyVisible([SELECTORS.loginIndicator]);
+        if (hasLoginButton || !url.includes("/app/")) {
+          return "login_required";
+        }
+      }
+
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   async extractProfileInfo(): Promise<ProfileInfo | null> {
     try {
       // 1. Capture photos first while on the swipe card view
@@ -162,6 +187,9 @@ export class TinderPage implements SwipePagePort {
       await this.ensureFocus();
 
       if (!textInfo) {
+        if (photos.length === 0) {
+          return null;
+        }
         return { name: "", age: "", bio: "", raw: "", photos };
       }
 
@@ -236,16 +264,17 @@ export class TinderPage implements SwipePagePort {
       let bio = "";
       const main = document.querySelector("main") || document.body;
 
-      // Strategy 1: locate the "About me" heading and grab the bio text near it
+      // Strategy 1: locate the "About me" / "Sobre mim" / "Sobre mí" heading and grab the bio text near it
+      const aboutHeadings = new Set(["about me", "sobre mim", "sobre mí", "sobre mi", "acerca de mí", "acerca de mi"]);
       const allElements = main.querySelectorAll("*");
       for (const el of allElements) {
-        const ownText = (el.textContent || "").trim();
-        if (ownText.toLowerCase() === "about me" || ownText === "About me") {
-          // Walk siblings after the "About me" heading
+        const ownText = (el.textContent || "").trim().toLowerCase();
+        if (aboutHeadings.has(ownText)) {
+          // Walk siblings after the heading
           let sibling = el.nextElementSibling;
           while (sibling) {
             const t = (sibling.innerText || sibling.textContent || "").trim();
-            if (t && t.length >= 2 && t.toLowerCase() !== "about me") {
+            if (t && t.length >= 2 && !aboutHeadings.has(t.toLowerCase())) {
               bio = t;
               break;
             }
@@ -256,7 +285,7 @@ export class TinderPage implements SwipePagePort {
             let parentSibling = el.parentElement.nextElementSibling;
             while (parentSibling) {
               const t = (parentSibling.innerText || parentSibling.textContent || "").trim();
-              if (t && t.length >= 2 && t.toLowerCase() !== "about me") {
+              if (t && t.length >= 2 && !aboutHeadings.has(t.toLowerCase())) {
                 bio = t;
                 break;
               }

@@ -3,6 +3,9 @@ import {
   hydrateDraftsFromRawMap,
   mergeSelfHandles,
   projectVisualDraftsToRawMap,
+  reconcileConfigsOnLanguageSwitch,
+  resolveSelectedRawPath,
+  syncInstagramAskPattern,
 } from "../desktop/renderer/src/utils/preferences-sync.js";
 import { parseEnvNumber } from "../desktop/renderer/src/utils/format.js";
 
@@ -109,5 +112,46 @@ describe("Preferences Visual <-> JSON synchronization", () => {
     expect(rehydrated.personaDraft.personaName).toBe("Mateo");
     expect(rehydrated.excludedNames).toEqual(["carlos", "pedro"]);
     expect(mergeSelfHandles(["a", "B"], "@b")).toEqual(["b", "a"]);
+    expect(syncInstagramAskPattern("insta|@tu_usuario", "@mateo_ig")).toBe("insta|@mateo_ig");
+    expect(syncInstagramAskPattern("@seu_usuario|insta", "@mateo_ig")).toBe("insta|@mateo_ig");
+    expect(syncInstagramAskPattern("@your_handle", "@mateo_ig")).toBe("@mateo_ig");
+  });
+
+  it("reconciles language folder switches under AI_LANGUAGE=auto without dropping dirty edits or blanking raw JSON", () => {
+    const ptFiles = [
+      { relativePath: "config/ai/beauty-filter.json", label: "Filtro de beleza" },
+      { relativePath: "config/ai/portugues/chat.json", label: "Persona de chat" },
+    ];
+    const enFiles = [
+      { relativePath: "config/ai/beauty-filter.json", label: "Beauty filter" },
+      { relativePath: "config/ai/english/chat.json", label: "Chat persona" },
+    ];
+    const ptRawMap = {
+      "config/ai/beauty-filter.json": "{}",
+      "config/ai/portugues/chat.json": "{}",
+    };
+
+    // Clean state -> triggers full reload so rawMap and drafts hydrate from the new language folder
+    expect(reconcileConfigsOnLanguageSwitch(ptFiles, enFiles, ptRawMap, false)).toEqual({
+      action: "reload",
+    });
+
+    // Dirty state -> preserves pt relativePaths aligned with rawMap while updating translated labels
+    expect(reconcileConfigsOnLanguageSwitch(ptFiles, enFiles, ptRawMap, true)).toEqual({
+      action: "update-configs",
+      configs: [
+        { relativePath: "config/ai/beauty-filter.json", label: "Beauty filter" },
+        { relativePath: "config/ai/portugues/chat.json", label: "Chat persona" },
+      ],
+    });
+
+    // Raw JSON tab maps selectedRawPath by basename across language folders
+    const enRawMap = {
+      "config/ai/beauty-filter.json": "{}",
+      "config/ai/english/chat.json": "{}",
+    };
+    expect(resolveSelectedRawPath("config/ai/portugues/chat.json", enFiles, enRawMap)).toBe(
+      "config/ai/english/chat.json",
+    );
   });
 });

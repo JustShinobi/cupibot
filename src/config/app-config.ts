@@ -26,6 +26,7 @@ export type AppMode =
   | "tinder-analisis";
 
 export const DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 
 export const GEMINI_THINKING_LEVELS: readonly GeminiThinkingLevel[] = [
   "default",
@@ -53,6 +54,13 @@ export interface ResolvedAppConfig {
     thinkingLevel: GeminiThinkingLevel;
     maxRateLimitRetries: number;
   };
+  openai: {
+    apiKey: string;
+    baseUrl: string;
+    swipeModel: string;
+    chatModel: string;
+    maxRateLimitRetries: number;
+  };
   swipe: {
     tinder: { minSwipes: number; maxSwipes: number };
     bumble: { minSwipes: number; maxSwipes: number };
@@ -73,6 +81,7 @@ export interface ResolvedAppConfig {
   };
   chat: {
     dryRun: boolean;
+    copilot: boolean;
     replyAll: boolean;
     sendDelayS: number;
     maxConversations: number;
@@ -84,7 +93,7 @@ export interface ResolvedAppConfig {
 export function loadAppConfig(): ResolvedAppConfig {
   const provider = envOneOf(
     "AI_PROVIDER",
-    ["ollama", "gemini"] as const,
+    ["ollama", "gemini", "openai"] as const,
     "ollama",
   );
   const ollama = {
@@ -107,6 +116,27 @@ export function loadAppConfig(): ResolvedAppConfig {
     ),
     maxRateLimitRetries: Math.max(0, envInt("GEMINI_MAX_RETRIES", 3)),
   };
+  const openai = {
+    apiKey: envString("OPENAI_API_KEY", "").trim(),
+    baseUrl: normalizeApiBaseUrl(
+      envString("OPENAI_BASE_URL", DEFAULT_OPENAI_BASE_URL),
+      DEFAULT_OPENAI_BASE_URL,
+    ),
+    swipeModel: envString("OPENAI_SWIPE_MODEL", "").trim(),
+    chatModel: envString("OPENAI_CHAT_MODEL", "").trim(),
+    maxRateLimitRetries: Math.max(0, envInt("OPENAI_MAX_RETRIES", 3)),
+  };
+
+  const swipeModel = provider === "gemini"
+    ? gemini.swipeModel
+    : provider === "openai"
+      ? openai.swipeModel
+      : ollama.swipeModel;
+  const chatModel = provider === "gemini"
+    ? gemini.chatModel
+    : provider === "openai"
+      ? openai.chatModel
+      : ollama.chatModel;
 
   return {
     ui: {
@@ -114,14 +144,15 @@ export function loadAppConfig(): ResolvedAppConfig {
     },
     ai: {
       provider,
-      swipeModel: provider === "gemini" ? gemini.swipeModel : ollama.swipeModel,
-      chatModel: provider === "gemini" ? gemini.chatModel : ollama.chatModel,
+      swipeModel,
+      chatModel,
     },
     browser: {
       headless: envBool("HEADLESS", false),
     },
     ollama,
     gemini,
+    openai,
     swipe: {
       tinder: {
         minSwipes: envInt("TINDER_MIN_SWIPES", 100),
@@ -131,17 +162,17 @@ export function loadAppConfig(): ResolvedAppConfig {
         minSwipes: envInt("BUMBLE_MIN_SWIPES", 100),
         maxSwipes: envInt("BUMBLE_MAX_SWIPES", 150),
       },
-      minDelayMs: envInt("MIN_DELAY_MS", 0),
-      maxDelayMs: envInt("MAX_DELAY_MS", 0),
-      batchPauseMinMs: envInt("BATCH_PAUSE_MIN_MS", 0),
-      batchPauseMaxMs: envInt("BATCH_PAUSE_MAX_MS", 0),
-      batchSizeMin: envInt("BATCH_SIZE_MIN", 9999),
-      batchSizeMax: envInt("BATCH_SIZE_MAX", 9999),
-      swipeCooldownMs: envInt("SWIPE_COOLDOWN_MS", 0),
-      viewingDelayMaxMs: envInt("VIEWING_DELAY_MAX_MS", 0),
-      restBreakMinMs: envInt("REST_BREAK_MIN_MS", 0),
-      restBreakMaxMs: envInt("REST_BREAK_MAX_MS", 0),
-      chatBreakResumeMs: envInt("CHAT_BREAK_RESUME_MS", 0),
+      minDelayMs: envInt("MIN_DELAY_MS", 1500),
+      maxDelayMs: envInt("MAX_DELAY_MS", 4000),
+      batchPauseMinMs: envInt("BATCH_PAUSE_MIN_MS", 15000),
+      batchPauseMaxMs: envInt("BATCH_PAUSE_MAX_MS", 45000),
+      batchSizeMin: envInt("BATCH_SIZE_MIN", 15),
+      batchSizeMax: envInt("BATCH_SIZE_MAX", 30),
+      swipeCooldownMs: envInt("SWIPE_COOLDOWN_MS", 1200),
+      viewingDelayMaxMs: envInt("VIEWING_DELAY_MAX_MS", 3500),
+      restBreakMinMs: envInt("REST_BREAK_MIN_MS", 60000),
+      restBreakMaxMs: envInt("REST_BREAK_MAX_MS", 180000),
+      chatBreakResumeMs: envInt("CHAT_BREAK_RESUME_MS", 3000),
       chatBreakInterval: envInt("CHAT_BREAK_INTERVAL", 10),
       sendOpenerOnMatch: {
         tinder: envBool("SEND_OPENER_ON_MATCH_TINDER", true),
@@ -155,11 +186,12 @@ export function loadAppConfig(): ResolvedAppConfig {
     },
     chat: {
       dryRun: envBool("CHAT_DRY_RUN", false),
+      copilot: envBool("CHAT_COPILOT", false),
       replyAll: envBool("CHAT_REPLY_ALL", false),
-      sendDelayS: envInt("CHAT_SEND_DELAY_S", 0),
+      sendDelayS: envInt("CHAT_SEND_DELAY_S", 4),
       maxConversations: envInt("CHAT_MAX_CONVERSATIONS", 10),
-      cycleMinMin: envInt("CHAT_CYCLE_MIN_MIN", 0),
-      cycleMaxMin: envInt("CHAT_CYCLE_MAX_MIN", 0),
+      cycleMinMin: envInt("CHAT_CYCLE_MIN_MIN", 8),
+      cycleMaxMin: envInt("CHAT_CYCLE_MAX_MIN", 15),
     },
   };
 }
@@ -198,6 +230,8 @@ export function buildSessionConfig(
     minAttractivenessScore,
     chatBreakInterval: app.swipe.chatBreakInterval,
     onExtractFailure: app.swipe.onExtractFailure,
+    postLikeMatchCheckMs: 900,
+    maxConsecutiveExtractFailures: 5,
   };
 
   validateSessionConfig(config, app, platform);
@@ -208,6 +242,7 @@ export function buildSessionConfig(
 export function buildChatConfig(app: ResolvedAppConfig): ChatConfig {
   return {
     chatDryRun: app.chat.dryRun,
+    chatCopilot: app.chat.copilot,
     chatReplyAll: app.chat.replyAll,
     chatModel: app.ai.chatModel,
     chatSendDelayS: app.chat.sendDelayS,

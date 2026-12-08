@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeAnalysisMetrics,
+  formatConversationSample,
   pickConversationSamples,
 } from "../src/domain/analysis-metrics.js";
 import type { Conversation } from "../src/domain/types.js";
@@ -75,5 +76,25 @@ describe("pickConversationSamples", () => {
     const samples = pickConversationSamples(conversations, 1);
 
     expect(samples[0].name).toBe("B");
+  });
+
+  it("formats conversation samples with dynamic personaName and match name (zero hardcoded personal names)", () => {
+    const formatted = formatConversationSample(
+      {
+        name: "Juliana",
+        platformId: "j1",
+        messages: [
+          { sender: "me", content: "oi tudo bem?", timestamp: new Date() },
+          { sender: "them", content: "tudo otimo e vc?", timestamp: new Date() },
+        ],
+      },
+      8,
+      "Lucas",
+    );
+
+    expect(formatted).toContain("Lucas: oi tudo bem?");
+    expect(formatted).toContain("Juliana: tudo otimo e vc?");
+    expect(formatted).not.toContain("Kevin:");
+    expect(formatted).not.toContain("Ella:");
   });
 });

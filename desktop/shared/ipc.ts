@@ -4,6 +4,8 @@ import type {
   BootstrapProgress,
   GeminiModelOption,
   LogEntry,
+  OpenAiModelOption,
+  PendingReplyEntry,
   RunCupiBotResult,
   SwipeProgress,
   UiLanguage,
@@ -19,9 +21,12 @@ export type {
   AiProviderId,
   AppMode,
   BootstrapProgress,
+  ContactKind,
   GeminiModelOption,
   GeminiThinkingLevel,
   LogEntry,
+  OpenAiModelOption,
+  PendingReplyEntry,
   RunCupiBotResult,
   SwipeProgress,
   UiLanguage,
@@ -39,6 +44,7 @@ export const IPC_CHANNELS = {
   CONFIG_GET_UI_LANGUAGE: "config:getUiLanguage",
   CONFIG_SET_UI_LANGUAGE: "config:setUiLanguage",
   CONFIG_LIST_GEMINI_MODELS: "config:listGeminiModels",
+  CONFIG_LIST_OPENAI_MODELS: "config:listOpenAiModels",
   CONFIG_READ_JSON: "config:readJson",
   CONFIG_WRITE_JSON: "config:writeJson",
   CONFIG_VALIDATE: "config:validate",
@@ -52,7 +58,12 @@ export const IPC_CHANNELS = {
   DATA_READ_RUNTIME_CONTEXT: "data:readRuntimeContext",
   DATA_ANSWER_RUNTIME_QUESTION: "data:answerRuntimeQuestion",
   DATA_DELETE_RUNTIME_QUESTION: "data:deleteRuntimeQuestion",
+  DATA_READ_PENDING_REPLIES: "data:readPendingReplies",
+  DATA_APPROVE_PENDING_REPLY: "data:approvePendingReply",
+  DATA_DISMISS_PENDING_REPLY: "data:dismissPendingReply",
   DATA_READ_ANALYSIS: "data:readAnalysisReport",
+  PLAYGROUND_TEST_PROFILE: "playground:testProfile",
+  PLAYGROUND_TEST_CHAT: "playground:testChat",
   BOOTSTRAP_CHECK: "bootstrap:check",
   BOOTSTRAP_RUN: "bootstrap:run",
   BOOTSTRAP_PROGRESS: "bootstrap:progress",
@@ -90,6 +101,7 @@ export interface BootstrapStatus {
   aiProvider: AiProviderId;
   geminiApiKeyConfigured: boolean;
   geminiModelsConfigured: boolean;
+  openAiConfigured?: boolean;
 }
 
 export interface ConversationListItem {
@@ -115,6 +127,41 @@ export interface AnswerRuntimeQuestionInput {
   promoteToPersonalContext?: boolean;
 }
 
+export interface ApprovePendingReplyInput {
+  id: string;
+  editedMessage?: string;
+}
+
+export interface PlaygroundProfileInput {
+  name: string;
+  age: string;
+  bio: string;
+  photos: string[];
+}
+
+export interface PlaygroundProfileResult {
+  approved: boolean;
+  rejectedBy?: string;
+  score?: number;
+  reason?: string;
+  visualHook?: string;
+  opener: string;
+  durationMs: number;
+}
+
+export interface PlaygroundChatInput {
+  matchName: string;
+  matchAge?: string;
+  matchBio?: string;
+  messages: Array<{ sender: "me" | "them"; content: string }>;
+}
+
+export interface PlaygroundChatResult {
+  reply: string;
+  unknownQuestions: string[];
+  durationMs: number;
+}
+
 export interface CupiBotApi {
   getDataDir(): Promise<string>;
   readEnv(): Promise<EnvVariable[]>;
@@ -122,6 +169,7 @@ export interface CupiBotApi {
   getUiLanguage(): Promise<UiLanguage>;
   setUiLanguage(language: UiLanguage): Promise<void>;
   listGeminiModels(apiKey: string, baseUrl?: string): Promise<GeminiModelOption[]>;
+  listOpenAiModels(apiKey: string, baseUrl?: string): Promise<OpenAiModelOption[]>;
   listJsonConfigs(): Promise<ConfigJsonFile[]>;
   readJson(relativePath: string): Promise<string>;
   writeJson(relativePath: string, content: string): Promise<void>;
@@ -135,7 +183,12 @@ export interface CupiBotApi {
   readRuntimeContext(): Promise<unknown[]>;
   answerRuntimeQuestion(input: AnswerRuntimeQuestionInput): Promise<void>;
   deleteRuntimeQuestion(question: string): Promise<void>;
+  readPendingReplies(): Promise<PendingReplyEntry[]>;
+  approvePendingReply(input: ApprovePendingReplyInput): Promise<PendingReplyEntry | null>;
+  dismissPendingReply(id: string): Promise<boolean>;
   readAnalysisReport(): Promise<AnalysisReportData>;
+  testPlaygroundProfile(input: PlaygroundProfileInput): Promise<PlaygroundProfileResult>;
+  testPlaygroundChat(input: PlaygroundChatInput): Promise<PlaygroundChatResult>;
   checkBootstrap(): Promise<BootstrapStatus>;
   runBootstrap(): Promise<void>;
   runCupiBot(mode: AppMode): Promise<void>;

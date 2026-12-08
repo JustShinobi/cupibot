@@ -6,6 +6,7 @@ import type {
   GeminiThinkingLevel,
 } from "../../../shared/ipc.js";
 import { GeminiProviderFields } from "../components/GeminiProviderFields";
+import { OpenAiProviderFields } from "../components/OpenAiProviderFields";
 import { Icons } from "../components/Icons";
 import { PageShell } from "../components/PageShell";
 import { StickySaveBar } from "../components/StickySaveBar";
@@ -24,10 +25,16 @@ const MANAGED_KEYS = new Set([
   "GEMINI_THINKING_LEVEL",
   "GEMINI_BASE_URL",
   "GEMINI_MAX_RETRIES",
+  "OPENAI_API_KEY",
+  "OPENAI_BASE_URL",
+  "OPENAI_SWIPE_MODEL",
+  "OPENAI_CHAT_MODEL",
+  "OPENAI_MAX_RETRIES",
   "OLLAMA_URL",
   "SWIPE_MODEL",
   "CHAT_MODEL",
   "AI_LANGUAGE",
+  "VISION_SINGLE_PASS",
   "ANALYSIS_TIMEOUT_MS",
   "GENDER_FILTER_ENABLED",
   "BEAUTY_FILTER_ENABLED",
@@ -52,6 +59,7 @@ const MANAGED_KEYS = new Set([
   "CHAT_BREAK_RESUME_MS",
   "CHAT_BREAK_INTERVAL",
   "CHAT_DRY_RUN",
+  "CHAT_COPILOT",
   "CHAT_REPLY_ALL",
   "CHAT_SEND_DELAY_S",
   "CHAT_MAX_CONVERSATIONS",
@@ -215,9 +223,69 @@ export function SettingsPage() {
     }
   };
 
-  const provider: AiProviderId = getVal("AI_PROVIDER", "ollama").toLowerCase() === "gemini"
+  const rawProvider = getVal("AI_PROVIDER", "ollama").toLowerCase();
+  const provider: AiProviderId = rawProvider === "gemini"
     ? "gemini"
-    : "ollama";
+    : rawProvider === "openai"
+      ? "openai"
+      : "ollama";
+
+  const applyCadencePreset = (preset: "conservative" | "natural" | "fast") => {
+    play("select");
+    const presets: Record<typeof preset, Record<string, string>> = {
+      conservative: {
+        MIN_DELAY_MS: "3000",
+        MAX_DELAY_MS: "7000",
+        VIEWING_DELAY_MAX_MS: "6000",
+        SWIPE_COOLDOWN_MS: "2500",
+        BATCH_SIZE_MIN: "10",
+        BATCH_SIZE_MAX: "20",
+        BATCH_PAUSE_MIN_MS: "30000",
+        BATCH_PAUSE_MAX_MS: "90000",
+        REST_BREAK_MIN_MS: "120000",
+        REST_BREAK_MAX_MS: "300000",
+        CHAT_BREAK_RESUME_MS: "5000",
+        CHAT_SEND_DELAY_S: "6",
+        CHAT_CYCLE_MIN_MIN: "12",
+        CHAT_CYCLE_MAX_MIN: "25",
+      },
+      natural: {
+        MIN_DELAY_MS: "1500",
+        MAX_DELAY_MS: "4000",
+        VIEWING_DELAY_MAX_MS: "3500",
+        SWIPE_COOLDOWN_MS: "1200",
+        BATCH_SIZE_MIN: "15",
+        BATCH_SIZE_MAX: "30",
+        BATCH_PAUSE_MIN_MS: "15000",
+        BATCH_PAUSE_MAX_MS: "45000",
+        REST_BREAK_MIN_MS: "60000",
+        REST_BREAK_MAX_MS: "180000",
+        CHAT_BREAK_RESUME_MS: "3000",
+        CHAT_SEND_DELAY_S: "4",
+        CHAT_CYCLE_MIN_MIN: "8",
+        CHAT_CYCLE_MAX_MIN: "15",
+      },
+      fast: {
+        MIN_DELAY_MS: "600",
+        MAX_DELAY_MS: "1800",
+        VIEWING_DELAY_MAX_MS: "1500",
+        SWIPE_COOLDOWN_MS: "600",
+        BATCH_SIZE_MIN: "25",
+        BATCH_SIZE_MAX: "50",
+        BATCH_PAUSE_MIN_MS: "8000",
+        BATCH_PAUSE_MAX_MS: "20000",
+        REST_BREAK_MIN_MS: "30000",
+        REST_BREAK_MAX_MS: "90000",
+        CHAT_BREAK_RESUME_MS: "1500",
+        CHAT_SEND_DELAY_S: "2",
+        CHAT_CYCLE_MIN_MIN: "4",
+        CHAT_CYCLE_MAX_MIN: "8",
+      },
+    };
+    for (const [key, val] of Object.entries(presets[preset])) {
+      setVal(key, val);
+    }
+  };
   const rawThinking = getVal("GEMINI_THINKING_LEVEL", "default").toLowerCase() as GeminiThinkingLevel;
   const thinkingLevel: GeminiThinkingLevel = VALID_THINKING.has(rawThinking) ? rawThinking : "default";
   const extraVars = vars.filter((item) => !MANAGED_KEYS.has(item.key));
@@ -254,6 +322,19 @@ export function SettingsPage() {
                   <span>{t.settings.geminiDesc}</span>
                 </label>
               </div>
+              <div className={`provider-card ${provider === "openai" ? "selected" : ""}`}>
+                <input
+                  type="radio"
+                  id="provider-openai"
+                  name="aiProvider"
+                  checked={provider === "openai"}
+                  onChange={() => setVal("AI_PROVIDER", "openai")}
+                />
+                <label htmlFor="provider-openai">
+                  <strong>{t.settings.openaiTitle}</strong>
+                  <span>{t.settings.openaiDesc}</span>
+                </label>
+              </div>
               <div className={`provider-card ${provider === "ollama" ? "selected" : ""}`}>
                 <input
                   type="radio"
@@ -278,6 +359,17 @@ export function SettingsPage() {
               swipeModel={getVal("GEMINI_SWIPE_MODEL")}
               chatModel={getVal("GEMINI_CHAT_MODEL")}
               thinkingLevel={thinkingLevel}
+              revealed={revealKey}
+              onToggleReveal={() => setRevealKey((prev) => !prev)}
+              onChangeField={setVal}
+            />
+          ) : provider === "openai" ? (
+            <OpenAiProviderFields
+              apiKey={getVal("OPENAI_API_KEY")}
+              baseUrl={getVal("OPENAI_BASE_URL", "https://api.openai.com/v1")}
+              maxRetries={getVal("OPENAI_MAX_RETRIES", "3")}
+              swipeModel={getVal("OPENAI_SWIPE_MODEL")}
+              chatModel={getVal("OPENAI_CHAT_MODEL")}
               revealed={revealKey}
               onToggleReveal={() => setRevealKey((prev) => !prev)}
               onChangeField={setVal}
@@ -322,13 +414,16 @@ export function SettingsPage() {
           <div className="grid-2" style={{ marginTop: 12 }}>
             <div className="field">
               <label htmlFor="ai-lang-folder">{t.settings.aiLanguageLabel}</label>
-              <input
+              <select
                 id="ai-lang-folder"
-                type="text"
-                value={getVal("AI_LANGUAGE", "espanol")}
-                spellCheck={false}
+                value={getVal("AI_LANGUAGE", "auto")}
                 onChange={(e) => setVal("AI_LANGUAGE", e.target.value)}
-              />
+              >
+                <option value="auto">{t.settings.aiLanguageOptions.auto}</option>
+                <option value="portugues">{t.settings.aiLanguageOptions.portugues}</option>
+                <option value="espanol">{t.settings.aiLanguageOptions.espanol}</option>
+                <option value="english">{t.settings.aiLanguageOptions.english}</option>
+              </select>
               <p className="field-hint">{t.settings.aiLanguageHint}</p>
             </div>
             <div className="field">
@@ -342,6 +437,15 @@ export function SettingsPage() {
                 onChange={(e) => setVal("ANALYSIS_TIMEOUT_MS", e.target.value)}
               />
             </div>
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            <SwitchField
+              label={t.settings.visionSinglePass}
+              description={t.settings.visionSinglePassDesc}
+              checked={getVal("VISION_SINGLE_PASS", "true") !== "false"}
+              onChange={(checked) => setVal("VISION_SINGLE_PASS", String(checked))}
+            />
           </div>
 
           <hr className="divider" />
@@ -441,7 +545,31 @@ export function SettingsPage() {
         </section>
 
         <section className="panel">
-          <h2>{t.settings.cadenceTitle}</h2>
+          <div className="panel-header-row">
+            <h2>{t.settings.cadenceTitle}</h2>
+            <div className="actions-row">
+              <span className="muted-caption">{t.settings.presetsLabel}</span>
+              <button type="button" className="secondary compact-btn" onClick={() => applyCadencePreset("conservative")}>
+                {t.settings.presetConservative}
+              </button>
+              <button type="button" className="secondary compact-btn" onClick={() => applyCadencePreset("natural")}>
+                {t.settings.presetNatural}
+              </button>
+              <button type="button" className="secondary compact-btn" onClick={() => applyCadencePreset("fast")}>
+                {t.settings.presetFast}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 10 }}>
+            <SwitchField
+              label={t.settings.chatCopilot}
+              description={t.settings.chatCopilotDesc}
+              checked={getVal("CHAT_COPILOT", "false") === "true"}
+              onChange={(checked) => setVal("CHAT_COPILOT", String(checked))}
+            />
+          </div>
+
           <div className="grid-2">
             <SwitchField
               label={t.settings.chatDryRun}
@@ -464,7 +592,7 @@ export function SettingsPage() {
             </div>
             <div className="field">
               <label htmlFor="chat-send-delay">{t.settings.chatSendDelay}</label>
-              <input id="chat-send-delay" type="number" min={0} value={getVal("CHAT_SEND_DELAY_S", "0")} onChange={(e) => setVal("CHAT_SEND_DELAY_S", e.target.value)} />
+              <input id="chat-send-delay" type="number" min={0} value={getVal("CHAT_SEND_DELAY_S", "4")} onChange={(e) => setVal("CHAT_SEND_DELAY_S", e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="chat-break-int">{t.settings.chatBreakInterval}</label>
@@ -472,11 +600,11 @@ export function SettingsPage() {
             </div>
             <div className="field">
               <label htmlFor="chat-cycle-min">{t.settings.chatCycleMin}</label>
-              <input id="chat-cycle-min" type="number" min={0} value={getVal("CHAT_CYCLE_MIN_MIN", "0")} onChange={(e) => setVal("CHAT_CYCLE_MIN_MIN", e.target.value)} />
+              <input id="chat-cycle-min" type="number" min={0} value={getVal("CHAT_CYCLE_MIN_MIN", "8")} onChange={(e) => setVal("CHAT_CYCLE_MIN_MIN", e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="chat-cycle-max">{t.settings.chatCycleMax}</label>
-              <input id="chat-cycle-max" type="number" min={0} value={getVal("CHAT_CYCLE_MAX_MIN", "0")} onChange={(e) => setVal("CHAT_CYCLE_MAX_MIN", e.target.value)} />
+              <input id="chat-cycle-max" type="number" min={0} value={getVal("CHAT_CYCLE_MAX_MIN", "15")} onChange={(e) => setVal("CHAT_CYCLE_MAX_MIN", e.target.value)} />
             </div>
           </div>
 
@@ -492,17 +620,17 @@ export function SettingsPage() {
 
           {showAdvancedTiming && (
             <div className="grid-4" style={{ marginTop: 12 }}>
-              <div className="field"><label htmlFor="t-mind">{t.settings.minDelayMs}</label><input id="t-mind" type="number" min={0} value={getVal("MIN_DELAY_MS", "0")} onChange={(e) => setVal("MIN_DELAY_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-maxd">{t.settings.maxDelayMs}</label><input id="t-maxd" type="number" min={0} value={getVal("MAX_DELAY_MS", "0")} onChange={(e) => setVal("MAX_DELAY_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-view">{t.settings.viewingDelayMs}</label><input id="t-view" type="number" min={0} value={getVal("VIEWING_DELAY_MAX_MS", "0")} onChange={(e) => setVal("VIEWING_DELAY_MAX_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-cool">{t.settings.swipeCooldownMs}</label><input id="t-cool" type="number" min={0} value={getVal("SWIPE_COOLDOWN_MS", "0")} onChange={(e) => setVal("SWIPE_COOLDOWN_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-bmin">{t.settings.batchSizeMin}</label><input id="t-bmin" type="number" min={1} value={getVal("BATCH_SIZE_MIN", "9999")} onChange={(e) => setVal("BATCH_SIZE_MIN", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-bmax">{t.settings.batchSizeMax}</label><input id="t-bmax" type="number" min={1} value={getVal("BATCH_SIZE_MAX", "9999")} onChange={(e) => setVal("BATCH_SIZE_MAX", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-bpmin">{t.settings.batchPauseMinMs}</label><input id="t-bpmin" type="number" min={0} value={getVal("BATCH_PAUSE_MIN_MS", "0")} onChange={(e) => setVal("BATCH_PAUSE_MIN_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-bpmax">{t.settings.batchPauseMaxMs}</label><input id="t-bpmax" type="number" min={0} value={getVal("BATCH_PAUSE_MAX_MS", "0")} onChange={(e) => setVal("BATCH_PAUSE_MAX_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-rmin">{t.settings.restBreakMinMs}</label><input id="t-rmin" type="number" min={0} value={getVal("REST_BREAK_MIN_MS", "0")} onChange={(e) => setVal("REST_BREAK_MIN_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-rmax">{t.settings.restBreakMaxMs}</label><input id="t-rmax" type="number" min={0} value={getVal("REST_BREAK_MAX_MS", "0")} onChange={(e) => setVal("REST_BREAK_MAX_MS", e.target.value)} /></div>
-              <div className="field"><label htmlFor="t-cbres">{t.settings.chatBreakResumeMs}</label><input id="t-cbres" type="number" min={0} value={getVal("CHAT_BREAK_RESUME_MS", "0")} onChange={(e) => setVal("CHAT_BREAK_RESUME_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-mind">{t.settings.minDelayMs}</label><input id="t-mind" type="number" min={0} value={getVal("MIN_DELAY_MS", "1500")} onChange={(e) => setVal("MIN_DELAY_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-maxd">{t.settings.maxDelayMs}</label><input id="t-maxd" type="number" min={0} value={getVal("MAX_DELAY_MS", "4000")} onChange={(e) => setVal("MAX_DELAY_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-view">{t.settings.viewingDelayMs}</label><input id="t-view" type="number" min={0} value={getVal("VIEWING_DELAY_MAX_MS", "3500")} onChange={(e) => setVal("VIEWING_DELAY_MAX_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-cool">{t.settings.swipeCooldownMs}</label><input id="t-cool" type="number" min={0} value={getVal("SWIPE_COOLDOWN_MS", "1200")} onChange={(e) => setVal("SWIPE_COOLDOWN_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-bmin">{t.settings.batchSizeMin}</label><input id="t-bmin" type="number" min={1} value={getVal("BATCH_SIZE_MIN", "15")} onChange={(e) => setVal("BATCH_SIZE_MIN", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-bmax">{t.settings.batchSizeMax}</label><input id="t-bmax" type="number" min={1} value={getVal("BATCH_SIZE_MAX", "30")} onChange={(e) => setVal("BATCH_SIZE_MAX", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-bpmin">{t.settings.batchPauseMinMs}</label><input id="t-bpmin" type="number" min={0} value={getVal("BATCH_PAUSE_MIN_MS", "15000")} onChange={(e) => setVal("BATCH_PAUSE_MIN_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-bpmax">{t.settings.batchPauseMaxMs}</label><input id="t-bpmax" type="number" min={0} value={getVal("BATCH_PAUSE_MAX_MS", "45000")} onChange={(e) => setVal("BATCH_PAUSE_MAX_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-rmin">{t.settings.restBreakMinMs}</label><input id="t-rmin" type="number" min={0} value={getVal("REST_BREAK_MIN_MS", "60000")} onChange={(e) => setVal("REST_BREAK_MIN_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-rmax">{t.settings.restBreakMaxMs}</label><input id="t-rmax" type="number" min={0} value={getVal("REST_BREAK_MAX_MS", "180000")} onChange={(e) => setVal("REST_BREAK_MAX_MS", e.target.value)} /></div>
+              <div className="field"><label htmlFor="t-cbres">{t.settings.chatBreakResumeMs}</label><input id="t-cbres" type="number" min={0} value={getVal("CHAT_BREAK_RESUME_MS", "3000")} onChange={(e) => setVal("CHAT_BREAK_RESUME_MS", e.target.value)} /></div>
             </div>
           )}
         </section>

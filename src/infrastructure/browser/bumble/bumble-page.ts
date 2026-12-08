@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import type { SwipePagePort, ProfileInfo } from "../../../domain/types.js";
+import type { SwipePagePort, ProfileInfo, SwipeBlockState } from "../../../domain/types.js";
 import { SELECTORS } from "./selectors.js";
 
 const BUMBLE_URL = "https://bumble.com/app";
@@ -117,6 +117,21 @@ export class BumblePage implements SwipePagePort {
     }
   }
 
+  async detectBlockState(): Promise<SwipeBlockState | null> {
+    try {
+      const onSwipe = await this.isOnSwipeScreen();
+      if (!onSwipe) {
+        const url = this.page.url();
+        if (!url.includes("bumble.com/app") || url.includes("/get-started") || url.includes("/sign-in")) {
+          return "login_required";
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   async extractProfileInfo(): Promise<ProfileInfo | null> {
     try {
       const photos = await this.captureAllPhotos();
@@ -124,6 +139,9 @@ export class BumblePage implements SwipePagePort {
       const textInfo = await this.extractProfileText();
 
       if (!textInfo) {
+        if (photos.length === 0) {
+          return null;
+        }
         return { name: "", age: "", bio: "", raw: "", photos };
       }
 

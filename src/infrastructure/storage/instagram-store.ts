@@ -19,27 +19,38 @@ export class InstagramStore implements InstagramStorePort {
     }
 
     if (!fs.existsSync(this.filePath)) {
-      fs.writeFileSync(this.filePath, "[]", "utf-8");
+      fs.writeFileSync(this.filePath, "[]\n", "utf-8");
     }
   }
 
   save(entry: InstagramEntry): void {
     const entries = this.loadAll();
-    const exists = entries.some(
-      (e) =>
-        this.matchesKey(e, entry.platformId, entry.name) &&
-        e.handle.toLowerCase() === entry.handle.toLowerCase(),
-    );
+    const existingIdx = entries.findIndex((e) =>
+      this.matchesKey(e, entry.platformId, entry.name));
 
-    if (exists) {
-      return;
+    if (existingIdx >= 0) {
+      const existing = entries[existingIdx]!;
+      if (!existing.platformId && entry.platformId) {
+        entries[existingIdx] = { ...existing, platformId: entry.platformId };
+        this.writeAtomic(entries);
+      }
+      if (existing.handle.toLowerCase() === entry.handle.toLowerCase()) {
+        return;
+      }
     }
 
-    entries.push(entry);
-    fs.writeFileSync(this.filePath, JSON.stringify(entries, null, 2), "utf-8");
+    entries.push({
+      ...entry,
+      kind: entry.kind ?? "instagram",
+      closingSent: entry.closingSent ?? false,
+    });
+    this.writeAtomic(entries);
   }
 
   loadAll(): InstagramEntry[] {
+    if (!fs.existsSync(this.filePath)) {
+      return [];
+    }
     const raw = fs.readFileSync(this.filePath, "utf-8");
 
     try {
@@ -49,13 +60,47 @@ export class InstagramStore implements InstagramStorePort {
     }
   }
 
-  hasInstagram(platformId: string): boolean {
+  getEntry(platformId: string, name?: string): InstagramEntry | undefined {
     const entries = this.loadAll();
+    return entries.find((e) => this.matchesLookup(e, platformId, name));
+  }
 
-    return entries.some(
-      (e) =>
-        (e.platformId && e.platformId.toLowerCase() === platformId.toLowerCase()) ||
-        (!e.platformId && e.name.toLowerCase() === platformId.toLowerCase()),
+  hasInstagram(platformId: string, name?: string): boolean {
+    return this.getEntry(platformId, name) !== undefined;
+  }
+
+  needsClosingMessage(platformId: string, name?: string): boolean {
+    const entry = this.getEntry(platformId, name);
+    if (!entry) {
+      return false;
+    }
+    return entry.closingSent === false;
+  }
+
+  markClosingSent(platformId: string, name?: string): void {
+    const entries = this.loadAll();
+    let changed = false;
+
+    const updated = entries.map((e) => {
+      if (this.matchesLookup(e, platformId, name) && e.closingSent !== true) {
+        changed = true;
+        return { ...e, closingSent: true };
+      }
+      return e;
+    });
+
+    if (changed) {
+      this.writeAtomic(updated);
+    }
+  }
+
+  private matchesLookup(entry: InstagramEntry, platformId: string, name?: string): boolean {
+    if (name !== undefined) {
+      return this.matchesKey(entry, platformId, name);
+    }
+    return (
+      (Boolean(entry.platformId) && entry.platformId.toLowerCase() === platformId.toLowerCase())
+      || (!entry.platformId && entry.name.toLowerCase() === platformId.toLowerCase())
     );
   }
 
@@ -64,6 +109,16 @@ export class InstagramStore implements InstagramStorePort {
       return entry.platformId.toLowerCase() === platformId.toLowerCase();
     }
 
-    return entry.name.toLowerCase() === name.toLowerCase();
+    if (name && entry.name) {
+      return entry.name.toLowerCase() === name.toLowerCase();
+    }
+
+    return (entry.platformId || entry.name).toLowerCase() === (platformId || name).toLowerCase();
+  }
+
+  private writeAtomic(entries: InstagramEntry[]): void {
+    const tmpPath = `${this.filePath}.tmp`;
+    fs.writeFileSync(tmpPath, `${JSON.stringify(entries, null, 2)}\n`, "utf-8");
+    fs.renameSync(tmpPath, this.filePath);
   }
 }

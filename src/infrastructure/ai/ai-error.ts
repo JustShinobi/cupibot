@@ -136,8 +136,48 @@ function humanizeAiMessage(
     );
   }
 
+  if (
+    lower.includes("openai_api_key")
+    || lower.includes("openai responded with status 401")
+    || lower.includes("openai responded with status 403")
+  ) {
+    return tr(
+      language,
+      `chave OPENAI_API_KEY ausente ou inválida${step} - configure-a em Motor IA & Ajustes`,
+      `clave OPENAI_API_KEY ausente o inválida${step} - configúrala en Motor IA y Ajustes`,
+      `missing or invalid OPENAI_API_KEY${step} - configure it in AI & Settings`,
+    );
+  }
+
+  if (lower.includes("openai_swipe_model") || lower.includes("openai_chat_model") || lower.includes("openai model is not selected")) {
+    return tr(
+      language,
+      `modelo OpenAI compatível não selecionado${step} - informe um modelo em Motor IA & Ajustes`,
+      `modelo compatible con OpenAI no seleccionado${step} - elige un modelo en Motor IA y Ajustes`,
+      `OpenAI-compatible model not selected${step} - choose a model in AI & Settings`,
+    );
+  }
+
+  if (lower.includes("openai responded with status 429")) {
+    return tr(
+      language,
+      `limite de cota da API OpenAI compatível atingido (HTTP 429)${step} - verifique seu plano ou aumente MIN_DELAY_MS`,
+      `límite de cuota de la API OpenAI alcanzado (HTTP 429)${step} - revisa tu plan o aumenta MIN_DELAY_MS`,
+      `OpenAI-compatible quota limit reached (HTTP 429)${step} - check your plan or increase MIN_DELAY_MS`,
+    );
+  }
+
   if (!isOllamaConnectionError(new Error(message))) {
     return message;
+  }
+
+  if (lower.includes("openai")) {
+    return tr(
+      language,
+      `não foi possível conectar ao endpoint OpenAI compatível${step} - verifique OPENAI_BASE_URL ou sua conexão`,
+      `no se pudo conectar con el endpoint compatible con OpenAI${step} - verifica OPENAI_BASE_URL o tu conexión`,
+      `could not connect to OpenAI-compatible endpoint${step} - check OPENAI_BASE_URL or your internet connection`,
+    );
   }
 
   if (lower.includes("gemini")) {

@@ -18,6 +18,8 @@ import {
 
 const STORAGE_KEY = "cupibot.uiLanguage";
 
+export const UI_LANGUAGE_PERSISTED_EVENT = "cupibot:ui-language-persisted";
+
 interface I18nContextValue {
   language: UiLanguage;
   setLanguage: (language: UiLanguage) => void;
@@ -81,7 +83,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
 
     if (window.cupibot?.setUiLanguage) {
-      void window.cupibot.setUiLanguage(resolved);
+      void window.cupibot.setUiLanguage(resolved).then(() => {
+        window.dispatchEvent(new CustomEvent(UI_LANGUAGE_PERSISTED_EVENT, { detail: resolved }));
+      }).catch(() => {});
     }
   }, []);
 

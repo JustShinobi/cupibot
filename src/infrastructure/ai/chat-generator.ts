@@ -1,15 +1,33 @@
 import type { AiConfigBundle } from "../../config/ai-config.js";
+import { resolveAiLanguage } from "../../config/ai-config.js";
 import { AiConsultationError } from "./ai-error.js";
 import { validateChatMessage } from "./chat-message-validator.js";
 import { parseChatResponse } from "./chat-response-parser.js";
 import type {
   AiClientPort,
+  ChatGenerateOptions,
   ChatGeneratorPort,
   ChatGeneratorResult,
   Conversation,
   PersonalContextEntry,
+  ProfileSnapshot,
 } from "../../domain/types.js";
 import { OllamaClient } from "./providers/ollama-client.js";
+
+function applyPersonaPlaceholders(template: string, personaName: string): string {
+  const safePersona = personaName.trim() || "Alex";
+  let output = template.replaceAll("{personaName}", safePersona);
+
+  if (safePersona !== "Alex") {
+    output = output
+      .replace(/\bERES Alex\b/g, `ERES ${safePersona}`)
+      .replace(/\bVOCÊ É Alex\b/g, `VOCÊ É ${safePersona}`)
+      .replace(/\bYOU ARE Alex\b/g, `YOU ARE ${safePersona}`)
+      .replace(/\nAlex:\s*$/, `\n${safePersona}:`);
+  }
+
+  return output;
+}
 
 export class ChatGenerator implements ChatGeneratorPort {
   private readonly client: AiClientPort;
@@ -27,16 +45,20 @@ export class ChatGenerator implements ChatGeneratorPort {
   async generateReply(
     conversation: Conversation,
     personalContext: PersonalContextEntry[],
+    options?: ChatGenerateOptions,
   ): Promise<ChatGeneratorResult> {
     const { chat } = this.aiConfig;
-    const knownContextBlock = this.buildContextBlock(personalContext);
+    const knownContextBlock = this.buildContextBlock(personalContext, options?.matchProfile);
     const historyBlock = this.buildHistoryBlock(conversation);
-    const phaseHint = this.buildPhaseHint(conversation);
+    const phaseHint = options?.isClosingContactReply
+      ? this.buildClosingContactHint(options.capturedContact)
+      : this.buildPhaseHint(conversation);
 
-    const prompt = chat.systemPrompt
+    const promptTemplate = applyPersonaPlaceholders(chat.systemPrompt, chat.personaName);
+    const prompt = promptTemplate
       .replace("{knownContext}", knownContextBlock)
       .replace("{history}", historyBlock)
-      .replace("{instagramHandle}", chat.instagramHandle)
+      .replaceAll("{instagramHandle}", chat.instagramHandle)
       + phaseHint;
 
     const lastThemMessage = [...conversation.messages]
@@ -73,13 +95,42 @@ export class ChatGenerator implements ChatGeneratorPort {
         );
       }
 
-      currentPrompt = `${prompt}\n\n` +
-        `RECHAZADO (intento ${attempt + 1}). Problemas detectados:\n` +
-        `${violations.map((v) => `- ${v}`).join("\n")}\n` +
-        `Reescribe SOLO el mensaje de ${chat.personaName} evitando esos problemas. Sin explicaciones.`;
+      currentPrompt = `${prompt}\n\n${this.buildRetryFeedback(attempt + 1, violations, chat.personaName)}`;
     }
 
     return { message: "", unknownQuestions: [] };
+  }
+
+  private buildRetryFeedback(attempt: number, violations: string[], personaName: string): string {
+    const lang = resolveAiLanguage();
+    const list = violations.map((v) => `- ${v}`).join("\n");
+
+    if (lang === "portugues") {
+      return `REJEITADO (tentativa ${attempt}). Problemas detectados:\n${list}\nReescreva APENAS a mensagem de ${personaName} evitando esses problemas. Sem explicações.`;
+    }
+
+    if (lang === "english") {
+      return `REJECTED (attempt ${attempt}). Detected issues:\n${list}\nRewrite ONLY ${personaName}'s message avoiding those issues. No explanations.`;
+    }
+
+    return `RECHAZADO (intento ${attempt}). Problemas detectados:\n${list}\nReescribe SOLO el mensaje de ${personaName} evitando esos problemas. Sin explicaciones.`;
+  }
+
+  private buildClosingContactHint(
+    captured?: { kind: "instagram" | "whatsapp"; handle: string },
+  ): string {
+    const lang = resolveAiLanguage();
+    const channel = captured?.kind === "whatsapp" ? "WhatsApp" : "Instagram";
+
+    if (lang === "portugues") {
+      return `\n\n(Interno: a pessoa acabou de passar o ${channel} (${captured?.handle ?? ""}). Envie UMA mensagem curta e natural confirmando que vai chamar por lá agora. Não faça novas perguntas longas.)`;
+    }
+
+    if (lang === "english") {
+      return `\n\n(Internal: they just shared their ${channel} (${captured?.handle ?? ""}). Send ONE short, natural closing line confirming you'll message them there now. Do not ask new interview questions.)`;
+    }
+
+    return `\n\n(Interno: acaba de pasar su ${channel} (${captured?.handle ?? ""}). Envía UN mensaje corto y natural confirmando que le escribes por ahí ahora. No abras preguntas nuevas.)`;
   }
 
   private buildPhaseHint(conversation: Conversation): string {
@@ -101,14 +152,28 @@ export class ChatGenerator implements ChatGeneratorPort {
     return "";
   }
 
-  private buildContextBlock(entries: PersonalContextEntry[]): string {
+  private buildContextBlock(
+    entries: PersonalContextEntry[],
+    matchProfile?: ProfileSnapshot | null,
+  ): string {
+    const blocks: string[] = [];
+
     if (entries.length === 0) {
-      return "Additional personal Q&A: (none yet)";
+      blocks.push("Additional personal Q&A: (none yet)");
+    } else {
+      const lines = entries.map((e) => `- Q: ${e.question} → A: ${e.answer}`);
+      blocks.push(`Additional personal Q&A (from past conversations):\n${lines.join("\n")}`);
     }
 
-    const lines = entries.map((e) => `- Q: ${e.question} → A: ${e.answer}`);
+    if (matchProfile && (matchProfile.age || matchProfile.bio || matchProfile.visualHook)) {
+      const details: string[] = [];
+      if (matchProfile.age) details.push(`Age: ${matchProfile.age}`);
+      if (matchProfile.bio) details.push(`Bio: ${matchProfile.bio}`);
+      if (matchProfile.visualHook) details.push(`Photo detail: ${matchProfile.visualHook}`);
+      blocks.push(`Match profile context (${matchProfile.name}):\n- ${details.join("\n- ")}`);
+    }
 
-    return `Additional personal Q&A (from past conversations):\n${lines.join("\n")}`;
+    return blocks.join("\n\n");
   }
 
   private buildHistoryBlock(conversation: Conversation): string {
@@ -124,7 +189,6 @@ export class ChatGenerator implements ChatGeneratorPort {
     return recent
       .map((m) => {
         const label = m.sender === "me" ? personaName : conversation.name;
-
         return `${label}: ${m.content}`;
       })
       .join("\n");

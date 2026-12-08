@@ -5,11 +5,14 @@ import { setDataDir } from "../../../src/config/data-dir.js";
 import { reloadEnv } from "../../../src/config/env.js";
 import { ConversationStore, parseHistoricalExport } from "../../../src/infrastructure/storage/conversation-store.js";
 import { InstagramStore } from "../../../src/infrastructure/storage/instagram-store.js";
+import { PendingReplyStore } from "../../../src/infrastructure/storage/pending-reply-store.js";
 import { UnmatchStore } from "../../../src/infrastructure/storage/unmatch-store.js";
 import type {
   AnalysisReportData,
   AnswerRuntimeQuestionInput,
+  ApprovePendingReplyInput,
   ConversationListItem,
+  PendingReplyEntry,
 } from "../../shared/ipc.js";
 import {
   assertPathInsideRoot,
@@ -216,6 +219,30 @@ export class DataService {
     });
 
     fs.writeFileSync(runtimePath, `${JSON.stringify(filtered, null, 2)}\n`, "utf-8");
+  }
+
+  readPendingReplies(): PendingReplyEntry[] {
+    const store = new PendingReplyStore(resolveDataFile("context", "pending-replies.json"));
+    return store.loadActive();
+  }
+
+  approvePendingReply(input: ApprovePendingReplyInput): PendingReplyEntry | null {
+    const id = typeof input?.id === "string" ? input.id.trim() : "";
+    if (!id) {
+      throw new Error("pending reply id is required");
+    }
+    const edited = typeof input.editedMessage === "string" ? input.editedMessage : undefined;
+    const store = new PendingReplyStore(resolveDataFile("context", "pending-replies.json"));
+    return store.approve(id, edited);
+  }
+
+  dismissPendingReply(id: string): boolean {
+    const cleanId = typeof id === "string" ? id.trim() : "";
+    if (!cleanId) {
+      return false;
+    }
+    const store = new PendingReplyStore(resolveDataFile("context", "pending-replies.json"));
+    return store.dismiss(cleanId);
   }
 
   readAnalysisReport(): AnalysisReportData {

@@ -98,10 +98,12 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
   console.log(`[CupiBot] Mode: ${label}`);
   console.log(`[CupiBot] AI provider: ${appConfig.ai.provider}`);
 
-  const aiRuntime = createAiRuntimeManager(appConfig);
+  const aiRuntime = options.runtimeManager ?? createAiRuntimeManager(appConfig);
   const endpointLabel = appConfig.ai.provider === "gemini"
     ? appConfig.gemini.baseUrl
-    : appConfig.ollama.url;
+    : appConfig.ai.provider === "openai"
+      ? appConfig.openai.baseUrl
+      : appConfig.ollama.url;
 
   console.log(`[CupiBot] AI endpoint: ${endpointLabel}`);
 
@@ -188,8 +190,33 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
         signal,
       );
 
+      const nonFatalReasons = new Set<string>(["completed", "aborted", "out_of_likes", "empty_stack"]);
+      const isOk = nonFatalReasons.has(swipeResult.reason);
+      const uiLang = appConfig.ui.language;
+      const localizedCircuitError = (reason: string): string => {
+        if (reason === "login_required") {
+          return uiLang === "es"
+            ? "Se requiere iniciar sesión en la cuenta - usa Conectar cuenta en el Centro de Mando."
+            : uiLang === "en"
+              ? "Account login required - click Connect account in Command Center."
+              : "Login da conta necessário - clique em Conectar conta na Central de Comando.";
+        }
+        if (reason === "captcha_blocked") {
+          return uiLang === "es"
+            ? "Verificación humana / CAPTCHA detectada en el navegador."
+            : uiLang === "en"
+              ? "Human verification / CAPTCHA detected in browser."
+              : "Verificação humana / CAPTCHA detectada no navegador.";
+        }
+        return uiLang === "es"
+          ? "Sesión pausada tras múltiples tarjetas de perfil ilegibles consecutivas."
+          : uiLang === "en"
+            ? "Stopped after consecutive unreadable profile cards."
+            : "Sessão pausada após múltiplos cards de perfil ilegíveis consecutivos.";
+      };
+
       return {
-        ok: swipeResult.reason !== "ai_unavailable",
+        ok: isOk,
         reason: swipeResult.reason,
         mode,
         durationMs: Date.now() - startedAt,
@@ -197,9 +224,14 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
         error: swipeResult.reason === "ai_unavailable"
           ? formatAiFailure(
             swipeResult.error ?? new AiConsultationError("swipe session", "AI unavailable"),
-            appConfig.ui.language,
+            uiLang,
           )
-          : undefined,
+          : !isOk
+            ? {
+              code: swipeResult.reason,
+              message: localizedCircuitError(swipeResult.reason),
+            }
+            : undefined,
       };
     }
 

@@ -33,9 +33,15 @@ function WorkspaceLayout() {
     }
 
     try {
-      const items = (await window.cupibot.readRuntimeContext()) as Array<Record<string, unknown>>;
+      const [items, drafts] = await Promise.all([
+        window.cupibot.readRuntimeContext() as Promise<Array<Record<string, unknown>>>,
+        window.cupibot.readPendingReplies
+          ? window.cupibot.readPendingReplies()
+          : Promise.resolve([]),
+      ]);
       const unanswered = items.filter((item) => !String(item.answer ?? "").trim()).length;
-      setPendingQuestionsCount(unanswered);
+      const pendingDrafts = drafts.filter((d) => d.status === "pending").length;
+      setPendingQuestionsCount(unanswered + pendingDrafts);
     } catch {
       // ignore badge errors
     }

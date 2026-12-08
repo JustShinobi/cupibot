@@ -6,8 +6,9 @@ import type {
 import { isExcludedName } from "../../config/ai-config.js";
 import { AiConsultationError, isAiContentBlockedError } from "./ai-error.js";
 import { parseBodyTypeResponse } from "./body-response-parser.js";
-import { parseGenderResponse } from "./gender-response-parser.js";
+import { evaluateGenderResponse } from "./gender-response-parser.js";
 import { parseScoringResponse } from "./scoring-parser.js";
+import { parseSinglePassVisionResponse } from "./vision-single-pass-parser.js";
 import {
   descendingPhotoBudgets,
   selectVisionPhotos,
@@ -23,7 +24,7 @@ import { OllamaClient } from "./providers/ollama-client.js";
 const RETRY_DELAY_MS = 2_000;
 const CONSULTATION_ATTEMPTS = 2;
 const NON_RETRYABLE_ERROR_RE =
-  /status (?:400|401|403|404|429)\b|GEMINI_API_KEY|gemini model is not selected|gemini network error/i;
+  /status (?:400|401|403|404|429)\b|GEMINI_API_KEY|OPENAI_API_KEY|gemini model is not selected|openai model is not selected|gemini network error|openai network error/i;
 
 const SCORE_FORMAT_REMINDER =
   "\n\nREMINDER: Score photos/looks only. Ignore personality, bio, and interests. Never refuse to score. Reply with ONE line using format 7:short visual reason. SCORE must be an integer from 1 to 10.";
@@ -50,6 +51,13 @@ export class ProfileClassifier implements ProfileClassifierPort {
   }
 
   async classify(profile: ProfileInfo): Promise<ClassifierResult> {
+    const detailed = await this.classifyDetailed(profile);
+    return detailed.approved
+      ? { approved: true }
+      : { approved: false, rejectedBy: detailed.rejectedBy };
+  }
+
+  async classifyDetailed(profile: ProfileInfo): Promise<ClassifierResult> {
     const { genderFilter, beautyFilter } = this.aiConfig;
     const bioPreview = profile.bio
       ? profile.bio.substring(0, 80) + (profile.bio.length > 80 ? "..." : "")
@@ -69,13 +77,32 @@ export class ProfileClassifier implements ProfileClassifierPort {
     }
 
     const hasPhotos = profile.photos.length > 0;
+    const hasAnyText = Boolean(profile.name.trim() || profile.bio.trim());
+
+    if (!hasPhotos && !hasAnyText) {
+      console.log("[Filter] ── SKIP (empty profile card: no photos, name, or bio)");
+      return { approved: false, rejectedBy: "text", reason: "empty profile card" };
+    }
+
+    const activeVisionSteps =
+      (genderFilter.enabled && genderFilter.checkGender ? 1 : 0)
+      + (genderFilter.enabled && genderFilter.checkBodyType ? 1 : 0)
+      + (beautyFilter.enabled ? 1 : 0);
+
+    if (
+      hasPhotos
+      && beautyFilter.singlePassVision !== false
+      && activeVisionSteps >= 2
+    ) {
+      return this.classifySinglePassWithFallback(profile, genderFilter, beautyFilter);
+    }
 
     if (hasPhotos && genderFilter.enabled) {
       if (genderFilter.checkGender) {
         const gender = await this.checkGender(profile.photos, genderFilter);
 
-        if (gender !== "female") {
-          console.log(`[Filter] ── SKIP (${gender} detected in photos)`);
+        if (gender.rejected) {
+          console.log(`[Filter] ── SKIP (${gender.label} detected in photos)`);
 
           return { approved: false, rejectedBy: "gender" };
         }
@@ -189,16 +216,121 @@ export class ProfileClassifier implements ProfileClassifierPort {
       : { approved: true };
   }
 
-  private async scoreAttractiveness(
+  private formatBeautyPrompt(
     profile: ProfileInfo,
     beautyFilter: BeautyFilterConfig,
-  ): Promise<ClassifierResult> {
-    const promptBase = beautyFilter.scoringPrompt
+  ): string {
+    return beautyFilter.scoringPrompt
       .replace("{name}", profile.name || "Unknown")
       .replace("{age}", profile.age || "Unknown")
       .replace("{bio}", profile.bio || "No bio")
       .replace("{photoCount}", String(profile.photos.length))
+      .replace(
+        "{preferredTraits}",
+        beautyFilter.preferredTraits?.trim()
+          || "clear face photos, natural smile, well-groomed style, proportional build",
+      )
+      .replace(
+        "{dealbreakers}",
+        beautyFilter.dealbreakers?.trim()
+          || "only blurry or hidden-face photos, meme-only profiles",
+      )
       .replaceAll("{minScore}", String(beautyFilter.minScore));
+  }
+
+  private async classifySinglePassWithFallback(
+    profile: ProfileInfo,
+    genderFilter: GenderFilterConfig,
+    beautyFilter: BeautyFilterConfig,
+  ): Promise<ClassifierResult> {
+    const sections: string[] = [
+      "Evaluate ALL profile photos and return ONE single structured line combining all active checks.",
+    ];
+
+    if (genderFilter.enabled && genderFilter.checkGender) {
+      sections.push("", "1) GENDER CHECK:", genderFilter.genderPrompt);
+    }
+    if (genderFilter.enabled && genderFilter.checkBodyType) {
+      sections.push("", "2) BODY TYPE CHECK:", genderFilter.bodyTypePrompt);
+    }
+    if (beautyFilter.enabled) {
+      sections.push("", "3) VISUAL ATTRACTIVENESS SCORE:", this.formatBeautyPrompt(profile, beautyFilter));
+    }
+
+    sections.push(
+      "",
+      "FINAL OUTPUT FORMAT (strict, ONE line only, pipe-separated):",
+      "GENDER:<FEMALE|MALE|TRANS>|BODY:<PASS|FAIL>|SCORE:<1-10>|REASON:<max 6 lowercase words>|HOOK:<short visual detail from photo or none>",
+    );
+
+    const raw = await this.query(
+      "single-pass profile vision",
+      sections.join("\n"),
+      profile.photos,
+      120,
+      beautyFilter.temperature,
+      Math.max(genderFilter.timeoutMs, beautyFilter.timeoutMs),
+    );
+    const parsed = parseSinglePassVisionResponse(raw, genderFilter.rejectLabels);
+
+    if (genderFilter.enabled && genderFilter.checkGender) {
+      const gender = parsed.gender ?? (await this.checkGender(profile.photos, genderFilter));
+      if (parsed.gender) {
+        console.log(`[Filter]    gender AI (single-pass): ${gender.label}`);
+      }
+      if (gender.rejected) {
+        console.log(`[Filter] ── SKIP (${gender.label} detected in photos)`);
+        return { approved: false, rejectedBy: "gender" };
+      }
+    }
+
+    if (genderFilter.enabled && genderFilter.checkBodyType) {
+      const body = parsed.body ?? (await this.checkBodyType(profile, genderFilter));
+      if (parsed.body) {
+        console.log(`[Filter]    body AI (single-pass): ${body}`);
+      }
+      if (body === "fail") {
+        console.log("[Filter] ── SKIP (body type rejected)");
+        return { approved: false, rejectedBy: "body" };
+      }
+    }
+
+    if (!beautyFilter.enabled) {
+      console.log("[AI] ── LIKE (beauty filter disabled)");
+      return { approved: true, visualHook: parsed.visualHook ?? undefined };
+    }
+
+    if (parsed.score !== null) {
+      const reasonLabel = parsed.reason ?? "no reason";
+      const approved = parsed.score >= beautyFilter.minScore;
+
+      console.log(
+        `[AI] ── ${approved ? "LIKE" : "SKIP"} ${parsed.score}/10 (${reasonLabel}) [min: ${beautyFilter.minScore}]`,
+      );
+
+      return approved
+        ? {
+          approved: true,
+          score: parsed.score,
+          reason: reasonLabel,
+          visualHook: parsed.visualHook ?? undefined,
+        }
+        : {
+          approved: false,
+          rejectedBy: "score",
+          score: parsed.score,
+          reason: reasonLabel,
+        };
+    }
+
+    return this.scoreAttractiveness(profile, beautyFilter);
+  }
+
+  private async scoreAttractiveness(
+    profile: ProfileInfo,
+    beautyFilter: BeautyFilterConfig,
+  ): Promise<ClassifierResult> {
+    const promptBase = this.formatBeautyPrompt(profile, beautyFilter);
 
     let lastResponse = "";
 
@@ -229,8 +361,8 @@ export class ProfileClassifier implements ProfileClassifierPort {
         );
 
         return approved
-          ? { approved: true }
-          : { approved: false, rejectedBy: "score" };
+          ? { approved: true, score, reason: reasonLabel }
+          : { approved: false, rejectedBy: "score", score, reason: reasonLabel };
       }
 
       if (attempt < CONSULTATION_ATTEMPTS - 1) {
@@ -301,7 +433,7 @@ export class ProfileClassifier implements ProfileClassifierPort {
   private async checkGender(
     photos: string[],
     genderFilter: GenderFilterConfig,
-  ): Promise<"female" | "male" | "trans"> {
+  ): Promise<{ rejected: boolean; label: string }> {
     const result = await this.query(
       "gender check",
       genderFilter.genderPrompt,
@@ -310,11 +442,11 @@ export class ProfileClassifier implements ProfileClassifierPort {
       genderFilter.temperature,
       genderFilter.timeoutMs,
     );
-    const gender = parseGenderResponse(result, genderFilter.rejectLabels);
+    const evaluated = evaluateGenderResponse(result, genderFilter.rejectLabels);
 
-    console.log(`[Filter]    gender AI: ${result.trim()} → ${gender}`);
+    console.log(`[Filter]    gender AI: ${result.trim()} → ${evaluated.label}`);
 
-    return gender;
+    return evaluated;
   }
 
   private async query(

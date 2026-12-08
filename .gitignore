@@ -20,6 +20,8 @@ context/personal-info.yaml
 context/analysis-report.md
 context/analysis-metrics.json
 context/runtime-context.json
+context/profiles.json
+context/pending-replies.json
 .env
 *.log
 .DS_Store

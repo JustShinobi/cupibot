@@ -8,6 +8,8 @@ export interface VisualFiltersDraft {
   beautyEnabled: boolean;
   minScore: number;
   beautyTemp: number;
+  preferredTraits: string;
+  dealbreakers: string;
   scoringPrompt: string;
   genderEnabled: boolean;
   checkName: boolean;
@@ -40,9 +42,12 @@ export interface ContextEntryDraft {
 }
 
 const PROMPT_VARS = [
+  "{personaName}",
   "{knownContext}",
   "{history}",
   "{instagramHandle}",
+  "{preferredTraits}",
+  "{dealbreakers}",
   "{opener}",
   "{name}",
   "{age}",
@@ -101,6 +106,29 @@ export function FiltersTabView({
               value={value.beautyTemp}
               onChange={(e) => onChange({ beautyTemp: Number(e.target.value) })}
             />
+          </div>
+        </div>
+
+        <div className="grid-2" style={{ marginTop: 12 }}>
+          <div className="field">
+            <label htmlFor="pref-traits">{t.preferences.filters.preferredTraitsLabel}</label>
+            <input
+              id="pref-traits"
+              type="text"
+              value={value.preferredTraits}
+              onChange={(e) => onChange({ preferredTraits: e.target.value })}
+            />
+            <p className="field-hint">{t.preferences.filters.preferredTraitsHint}</p>
+          </div>
+          <div className="field">
+            <label htmlFor="pref-dealbreakers">{t.preferences.filters.dealbreakersLabel}</label>
+            <input
+              id="pref-dealbreakers"
+              type="text"
+              value={value.dealbreakers}
+              onChange={(e) => onChange({ dealbreakers: e.target.value })}
+            />
+            <p className="field-hint">{t.preferences.filters.dealbreakersHint}</p>
           </div>
         </div>
 

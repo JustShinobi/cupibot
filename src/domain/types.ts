@@ -2,9 +2,16 @@ import type { Page, BrowserContext } from "playwright";
 
 export type Platform = "tinder" | "bumble";
 
-export type AiProviderId = "ollama" | "gemini";
+export type AiProviderId = "ollama" | "gemini" | "openai";
 
 export type UiLanguage = "pt-BR" | "es" | "en";
+
+export type SwipeBlockState = "login_required" | "captcha" | "empty_stack";
+
+export interface OpenAiModelOption {
+  id: string;
+  displayName: string;
+}
 
 export type GeminiThinkingLevel =
   | "default"
@@ -61,6 +68,8 @@ export interface SessionConfig {
   minAttractivenessScore: number;
   chatBreakInterval: number;
   onExtractFailure: "like" | "pass";
+  postLikeMatchCheckMs?: number;
+  maxConsecutiveExtractFailures?: number;
 }
 
 export interface ProfileInfo {
@@ -126,6 +135,7 @@ export interface SwipePagePort {
   extractProfileInfo(): Promise<ProfileInfo | null>;
   simulateProfileBrowsing(): Promise<void>;
   simulateIdleBehavior(durationMs: number): Promise<void>;
+  detectBlockState?(): Promise<SwipeBlockState | null>;
 }
 
 export interface MatchHandlerPort {
@@ -141,10 +151,14 @@ export type FilterStage = "name" | "gender" | "body" | "score" | "text";
 export interface ClassifierResult {
   approved: boolean;
   rejectedBy?: FilterStage;
+  score?: number;
+  reason?: string;
+  visualHook?: string;
 }
 
 export interface ProfileClassifierPort {
   classify(profile: ProfileInfo): Promise<ClassifierResult>;
+  classifyDetailed?(profile: ProfileInfo): Promise<ClassifierResult>;
   personalizeOpener(profile: ProfileInfo, baseOpener: string): Promise<string>;
 }
 
@@ -157,12 +171,14 @@ export interface BrowserManagerPort {
 
 export interface ChatConfig {
   chatDryRun: boolean;
+  chatCopilot?: boolean;
   chatReplyAll: boolean;
   chatModel: string;
   chatSendDelayS: number;
   chatMaxConversations: number;
   chatCycleMinMin: number;
   chatCycleMaxMin: number;
+  minCycleFloorMs?: number;
   ollamaUrl: string;
   headless: boolean;
 }
@@ -225,10 +241,38 @@ export interface ChatPagePort {
   goBackToConversationList(): Promise<void>;
 }
 
+export interface ProfileSnapshot {
+  name: string;
+  age: string;
+  bio: string;
+  score?: number;
+  reason?: string;
+  visualHook?: string;
+  capturedAt: string;
+}
+
+export interface ProfileSnapshotStorePort {
+  save(snapshot: ProfileSnapshot): void;
+  findByName(name: string): ProfileSnapshot | null;
+  loadAll(): ProfileSnapshot[];
+}
+
+export type ContactKind = "instagram" | "whatsapp";
+
+export interface ChatGenerateOptions {
+  matchProfile?: ProfileSnapshot | null;
+  isClosingContactReply?: boolean;
+  capturedContact?: {
+    kind: ContactKind;
+    handle: string;
+  };
+}
+
 export interface ChatGeneratorPort {
   generateReply(
     conversation: Conversation,
     personalContext: PersonalContextEntry[],
+    options?: ChatGenerateOptions,
   ): Promise<ChatGeneratorResult>;
 }
 
@@ -283,12 +327,40 @@ export interface InstagramEntry {
   handle: string;
   collectedAt: string;
   source: "them" | "detected";
+  kind?: ContactKind;
+  closingSent?: boolean;
 }
 
 export interface InstagramStorePort {
   save(entry: InstagramEntry): void;
   loadAll(): InstagramEntry[];
-  hasInstagram(platformId: string): boolean;
+  hasInstagram(platformId: string, name?: string): boolean;
+  getEntry?(platformId: string, name?: string): InstagramEntry | undefined;
+  needsClosingMessage?(platformId: string, name?: string): boolean;
+  markClosingSent?(platformId: string, name?: string): void;
+}
+
+export type PendingReplyStatus = "pending" | "approved" | "dismissed";
+
+export interface PendingReplyEntry {
+  id: string;
+  platformId: string;
+  name: string;
+  lastThemMessage: string;
+  draftMessage: string;
+  status: PendingReplyStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PendingReplyStorePort {
+  upsertPending(entry: Omit<PendingReplyEntry, "id" | "status" | "createdAt" | "updatedAt">): PendingReplyEntry;
+  approve(id: string, editedMessage?: string): PendingReplyEntry | null;
+  dismiss(id: string): boolean;
+  markSent(id: string): void;
+  findForConversation?(platformId: string, name: string): PendingReplyEntry | null;
+  findApprovedForConversation(platformId: string, name: string): PendingReplyEntry | null;
+  loadAll(): PendingReplyEntry[];
 }
 
 export interface UnmatchEntry {

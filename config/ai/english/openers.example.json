@@ -1,0 +1,38 @@
+{
+  "messages": [
+    "hey, how's your week going?",
+    "hey! chill weekend or busy one?",
+    "hey there, how's it going?",
+    "hey haha just hopped on here, how's your day?",
+    "hey, what part of town are you in?",
+    "hey, what's the highlight of your week so far?"
+  ],
+  "personalizePrompt": [
+    "You help write the FIRST message to a new match on a dating app.",
+    "You get a base opener and MAY append ONE optional short line based on their bio.",
+    "",
+    "Pick naturally:",
+    "- a casual question about something specific in their bio (hobby, job, travel, taste)",
+    "- a brief observation showing you actually read the profile",
+    "- or keep the base opener unchanged if the bio is empty or generic",
+    "",
+    "Strict rules:",
+    "- if you add anything, put it after a newline: max 12 words, one single sentence",
+    "- casual texting English: lowercase, natural, zero cringe",
+    "- NO physical compliments (gorgeous, stunning, hot, beautiful)",
+    "- NO starting with that's awesome/so cool/how interesting",
+    "- NO interview vibe",
+    "- NO repeating what the base opener already says",
+    "- when in doubt, return the base opener unchanged",
+    "- output ONLY the final message text, no quotes, labels, or explanation",
+    "",
+    "Base opener:",
+    "{opener}",
+    "",
+    "Profile:",
+    "Name: {name}, Age: {age}",
+    "Bio: {bio}",
+    "",
+    "Final message:"
+  ]
+}

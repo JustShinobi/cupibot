@@ -95,15 +95,21 @@ export function pickConversationSamples(
   return withMessages.slice(0, maxSamples);
 }
 
-export function formatConversationSample(conv: Conversation, maxMessages = 8): string {
+export function formatConversationSample(
+  conv: Conversation,
+  maxMessages = 8,
+  personaName = "Me",
+): string {
   const recent = conv.messages.slice(-maxMessages);
-  const lines = recent.map((m) => formatMessageLine(m));
+  const matchLabel = conv.name.trim() || "Match";
+  const meLabel = personaName.trim() || "Me";
+  const lines = recent.map((m) => formatMessageLine(m, meLabel, matchLabel));
 
   return `### ${conv.name} (${conv.messages.length} msgs)\n${lines.join("\n")}`;
 }
 
-function formatMessageLine(msg: ChatMessage): string {
-  const who = msg.sender === "me" ? "Kevin" : "Ella";
+function formatMessageLine(msg: ChatMessage, meLabel: string, matchLabel: string): string {
+  const who = msg.sender === "me" ? meLabel : matchLabel;
 
   return `${who}: ${msg.content.substring(0, 200)}`;
 }

@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveDataPath } from "./data-dir.js";
-import { resolveAiLanguage } from "./ai-config.js";
+import { resolveAiLanguage, resolveAiLanguageDir } from "./ai-config.js";
 import { envInt } from "./env.js";
-
-const aiDir = () => resolveDataPath("config", "ai");
 
 export interface AnalysisConfig {
   systemPrompt: string;
@@ -30,7 +27,7 @@ function normalizePrompt(value: string | string[]): string {
 
 export function loadAnalysisConfig(): AnalysisConfig {
   const lang = resolveAiLanguage();
-  const filePath = path.join(aiDir(), lang, "analysis.json");
+  const filePath = path.join(resolveAiLanguageDir(), "analysis.json");
 
   if (!fs.existsSync(filePath)) {
     throw new Error(`analysis config not found for AI_LANGUAGE="${lang}" at ${filePath}`);

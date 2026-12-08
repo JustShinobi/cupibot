@@ -1,37 +1,56 @@
 export type GenderLabel = "female" | "male" | "trans";
 
-const GENDER_LABEL_PATTERN = /\b(FEMALE|MALE|TRANS)\b/i;
+const KNOWN_GENDER_LABEL_PATTERN = /\b(FEMALE|MALE|TRANS)\b/i;
+
+export function escapeRegExp(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function evaluateGenderResponse(
+  raw: string,
+  rejectLabels: readonly string[],
+): { rejected: boolean; label: GenderLabel } {
+  const answer = raw.trim().toUpperCase();
+  const rejectSet = new Set(rejectLabels.map((item) => item.trim().toUpperCase()).filter(Boolean));
+  const match = KNOWN_GENDER_LABEL_PATTERN.exec(answer);
+
+  if (match?.[1]) {
+    const upper = match[1].toUpperCase();
+    const label = upper.toLowerCase() as GenderLabel;
+
+    return {
+      rejected: rejectSet.has(upper),
+      label,
+    };
+  }
+
+  for (const reject of rejectSet) {
+    const pattern = new RegExp(`\\b${escapeRegExp(reject)}\\b`, "i");
+
+    if (pattern.test(answer)) {
+      const normalized: GenderLabel = reject === "TRANS"
+        ? "trans"
+        : "male";
+      return { rejected: true, label: normalized };
+    }
+  }
+
+  if (/\bFEMALE\b/i.test(answer)) {
+    return { rejected: rejectSet.has("FEMALE"), label: "female" };
+  }
+
+  return { rejected: true, label: "male" };
+}
 
 export function parseGenderResponse(
   raw: string,
   rejectLabels: readonly string[],
 ): GenderLabel {
-  const answer = raw.trim().toUpperCase();
-  const match = GENDER_LABEL_PATTERN.exec(answer);
+  const evaluated = evaluateGenderResponse(raw, rejectLabels);
 
-  if (match?.[1]) {
-    const label = match[1].toUpperCase();
-
-    if (label === "FEMALE") {
-      return "female";
-    }
-
-    if (rejectLabels.some((reject) => reject.toUpperCase() === label)) {
-      return label.toLowerCase() as "male" | "trans";
-    }
-  }
-
-  for (const reject of rejectLabels) {
-    const pattern = new RegExp(`\\b${reject}\\b`, "i");
-
-    if (pattern.test(answer)) {
-      return reject.toLowerCase() as "male" | "trans";
-    }
-  }
-
-  if (/\bFEMALE\b/i.test(answer)) {
+  if (!evaluated.rejected) {
     return "female";
   }
 
-  return "male";
+  return evaluated.label === "female" ? "male" : evaluated.label;
 }

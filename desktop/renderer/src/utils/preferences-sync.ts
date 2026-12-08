@@ -10,6 +10,83 @@ export function findConfigPath(files: ConfigJsonFile[], suffix: string): string 
   return files.find((item) => item.relativePath.endsWith(suffix))?.relativePath ?? "";
 }
 
+function fileBasename(relativePath: string): string {
+  const idx = relativePath.lastIndexOf("/");
+  return idx >= 0 ? relativePath.slice(idx + 1) : relativePath;
+}
+
+export function resolveSelectedRawPath(
+  previousPath: string,
+  files: ConfigJsonFile[],
+  loadedRaw: Record<string, string>,
+): string {
+  if (previousPath && previousPath in loadedRaw) {
+    return previousPath;
+  }
+
+  if (previousPath) {
+    const base = fileBasename(previousPath);
+    const byBasename = files.find(
+      (f) => fileBasename(f.relativePath) === base && f.relativePath in loadedRaw,
+    );
+    if (byBasename) {
+      return byBasename.relativePath;
+    }
+  }
+
+  return files[0]?.relativePath ?? "";
+}
+
+export function reconcileConfigsOnLanguageSwitch(
+  prevConfigs: ConfigJsonFile[],
+  nextFiles: ConfigJsonFile[],
+  rawMap: Record<string, string>,
+  dirty: boolean,
+): { action: "reload" } | { action: "update-configs"; configs: ConfigJsonFile[] } {
+  if (prevConfigs.length === 0) {
+    return { action: "reload" };
+  }
+
+  const allPresentInRaw = nextFiles.every((f) => f.relativePath in rawMap);
+  if (!dirty && !allPresentInRaw) {
+    return { action: "reload" };
+  }
+
+  if (dirty && !allPresentInRaw) {
+    // Keep editing paths aligned with rawMap until Save completes, updating only translated labels
+    const relabeled = prevConfigs.map((item) => {
+      const base = fileBasename(item.relativePath);
+      const match = nextFiles.find((f) => fileBasename(f.relativePath) === base);
+      return match ? { ...item, label: match.label } : item;
+    });
+    return { action: "update-configs", configs: relabeled };
+  }
+
+  return { action: "update-configs", configs: nextFiles };
+}
+
+export function syncInstagramAskPattern(existingPattern: unknown, instagramHandle: string): string {
+  const base = typeof existingPattern === "string" && existingPattern.trim()
+    ? existingPattern.trim()
+    : "insta|instagram|whats|wpp|zap";
+  const cleanHandle = instagramHandle.replace(/^@+/, "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  const stripped = base
+    .replace(/\|?@(?:tu_usuario|seu_usuario|your_handle)\b/gi, "")
+    .replace(/\|{2,}/g, "|")
+    .replace(/^\||\|$/g, "");
+  if (!cleanHandle) {
+    return stripped || "insta|instagram";
+  }
+
+  const handleToken = `@${cleanHandle}`;
+  if (stripped.toLowerCase().includes(handleToken.toLowerCase())) {
+    return stripped;
+  }
+
+  return stripped ? `${stripped}|${handleToken}` : handleToken;
+}
+
 export function mergeSelfHandles(existing: unknown, instagramHandle: string): string[] {
   const cleanHandle = instagramHandle.replace(/^@+/, "").trim();
   const prevList = Array.isArray(existing)
@@ -76,6 +153,8 @@ export function hydrateDraftsFromRawMap(
     beautyEnabled,
     minScore: parseEnvNumber(envLookup.get("BEAUTY_MIN_SCORE"), 8),
     beautyTemp: parseEnvNumber(String(beauty.temperature ?? ""), 0.1),
+    preferredTraits: String(beauty.preferredTraits ?? ""),
+    dealbreakers: String(beauty.dealbreakers ?? ""),
     scoringPrompt: promptToText(beauty.scoringPrompt),
     genderEnabled,
     checkName: Boolean(gender.checkName ?? true),
@@ -147,6 +226,8 @@ export function projectVisualDraftsToRawMap(
     ...base,
     enabled: filtersDraft.beautyEnabled,
     temperature: filtersDraft.beautyTemp,
+    preferredTraits: filtersDraft.preferredTraits.trim(),
+    dealbreakers: filtersDraft.dealbreakers.trim(),
     scoringPrompt: textToPromptArray(filtersDraft.scoringPrompt),
   }));
 
@@ -172,6 +253,7 @@ export function projectVisualDraftsToRawMap(
     personaName: personaDraft.personaName,
     instagramHandle: personaDraft.instagramHandle,
     selfHandles: mergeSelfHandles(base.selfHandles, personaDraft.instagramHandle),
+    instagramAskPattern: syncInstagramAskPattern(base.instagramAskPattern, personaDraft.instagramHandle),
     temperature: personaDraft.temperature,
     maxHistoryMessages: personaDraft.maxHistoryMessages,
     bannedPhrases: personaDraft.bannedPhrases,
