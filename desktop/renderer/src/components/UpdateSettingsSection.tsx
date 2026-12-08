@@ -53,7 +53,7 @@ export function UpdateSettingsSection() {
   const pillClass =
     phase === "up-to-date"
       ? "ok"
-      : phase === "available" || phase === "ready"
+      : phase === "available" || phase === "ready" || isBusy
         ? "warn"
         : phase === "error"
           ? "bad"
@@ -90,15 +90,17 @@ export function UpdateSettingsSection() {
         </div>
 
         <div className="actions-row">
-          <button
-            type="button"
-            className="secondary compact-btn"
-            disabled={isChecking || isBusy}
-            onClick={() => { void checkForUpdates(); }}
-          >
-            <Icons.Refresh size={14} />
-            {isChecking ? t.updater.checkingStatus : t.updater.checkButton}
-          </button>
+          {!isBusy && (
+            <button
+              type="button"
+              className="secondary compact-btn"
+              disabled={isChecking}
+              onClick={() => { void checkForUpdates(); }}
+            >
+              <Icons.Refresh size={14} />
+              {isChecking ? t.updater.checkingStatus : t.updater.checkButton}
+            </button>
+          )}
 
           {phase === "available" && state.canSelfInstall && (
             <button

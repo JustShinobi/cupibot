@@ -138,16 +138,21 @@ img {
 
 .brand-lockup {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 10px;
   padding: 4px 4px 16px;
   border-bottom: 1px solid var(--color-border);
 }
 
 .brand-lockup img {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
+  margin-top: 2px;
   flex-shrink: 0;
+}
+
+.brand-copy {
+  min-width: 0;
 }
 
 .brand-copy strong {
@@ -161,10 +166,12 @@ img {
 
 .brand-copy span {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 12px;
   color: var(--color-muted);
   font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
 }
 
 .sidebar-running-pill {
@@ -319,11 +326,13 @@ a.icon-utility-btn:hover {
   min-width: 0;
 }
 
-.page-shell {
+.page-shell,
+.top-banners-slot {
   max-width: 1120px;
 }
 
-.page-shell--wide {
+.page-shell--wide,
+.top-banners-slot--wide {
   max-width: 1520px;
 }
 

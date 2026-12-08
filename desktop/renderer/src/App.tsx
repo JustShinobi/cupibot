@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import type { BootstrapProgress } from "../../shared/bootstrap-progress.js";
 import { BRAND, REPO_URL } from "./constants/branding";
 import { I18nProvider, useI18n } from "./context/I18nContext";
@@ -20,8 +20,10 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { PENDING_QUESTIONS_CHANGED_EVENT } from "./utils/format";
 
 function WorkspaceLayout() {
+  const location = useLocation();
   const [bootstrapProgress, setBootstrapProgress] = useState<BootstrapProgress | null>(null);
   const [pendingQuestionsCount, setPendingQuestionsCount] = useState(0);
+  const isWideRoute = location.pathname === "/" || location.pathname === "/activity";
   const { play } = useSound();
   const { t } = useI18n();
   const { running, lastResult } = useSession();
@@ -154,8 +156,10 @@ function WorkspaceLayout() {
       </aside>
 
       <main className="content">
-        <UpdateBanner />
-        <BootstrapProgressBar progress={bootstrapProgress} />
+        <div className={`top-banners-slot ${isWideRoute ? "top-banners-slot--wide" : ""}`}>
+          <UpdateBanner />
+          <BootstrapProgressBar progress={bootstrapProgress} />
+        </div>
         <Routes>
           <Route path="/" element={<CommandCenterPage />} />
           <Route path="/preferences" element={<PreferencesPage />} />

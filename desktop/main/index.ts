@@ -83,6 +83,7 @@ function createWindow(): void {
     minHeight: 640,
     title: "CupiBot",
     show: false,
+    autoHideMenuBar: true,
     backgroundColor: "#0c0f14",
     ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
@@ -92,6 +93,10 @@ function createWindow(): void {
       sandbox: false,
     },
   });
+
+  if (process.platform !== "darwin") {
+    mainWindow.setMenuBarVisibility(false);
+  }
 
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();

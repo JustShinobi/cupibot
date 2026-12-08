@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { REPO_URL } from "../constants/branding";
 import { useI18n } from "../context/I18nContext";
 import { useSession } from "../context/SessionContext";
@@ -5,6 +6,7 @@ import { formatUpdateBytes, useUpdater } from "../context/UpdateContext";
 import { Icons } from "./Icons";
 
 export function UpdateBanner() {
+  const location = useLocation();
   const { t } = useI18n();
   const { running, loginRunning } = useSession();
   const {
@@ -18,7 +20,7 @@ export function UpdateBanner() {
   } = useUpdater();
   const sessionBusy = running || loginRunning || bootstrapRunning;
 
-  if (!state) {
+  if (!state || location.pathname === "/settings") {
     return null;
   }
 
@@ -70,7 +72,9 @@ export function UpdateBanner() {
               ? `${t.updater.errorPrefix}: ${state.errorMessage ?? ""}`
               : phase === "checking"
                 ? t.updater.checkingStatus
-                : t.updater.availableTitle(latest)}
+                : phase === "ready"
+                  ? t.updater.readyStatus(latest)
+                  : t.updater.availableTitle(latest)}
           </strong>
           {state.latestVersion && phase !== "checking" && (
             <span className="mono-badge">
