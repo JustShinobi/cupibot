@@ -28,12 +28,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       const t = getTranslations(lang);
 
       return (
-        <div className="card" style={{ margin: 24 }}>
+        <div className="panel" style={{ margin: 24, maxWidth: 560 }}>
           <h2 className="page-title">{t.errorBoundary.title}</h2>
           <p className="error-text">{this.state.error.message}</p>
-          <p style={{ color: "var(--brand-text-muted)", fontSize: 14 }}>
-            {t.errorBoundary.hint}
-          </p>
+          <p className="muted-caption">{t.errorBoundary.hint}</p>
         </div>
       );
     }

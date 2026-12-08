@@ -116,6 +116,10 @@ export function resolveUiLanguage(rawValue?: string): UiLanguage {
     return "es";
   }
 
+  if (raw === "en" || raw.startsWith("en-") || raw === "english" || raw === "ingles" || raw === "inglés") {
+    return "en";
+  }
+
   return "pt-BR";
 }
 

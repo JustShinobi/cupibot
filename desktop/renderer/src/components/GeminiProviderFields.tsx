@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GeminiModelOption, GeminiThinkingLevel } from "../../../shared/ipc.js";
 import { useI18n } from "../context/I18nContext";
+import { Icons } from "./Icons";
 
 const ALL_THINKING_LEVELS: readonly GeminiThinkingLevel[] = [
   "default",
@@ -18,6 +19,7 @@ function stripModelsPrefix(modelId: string): string {
 interface GeminiProviderFieldsProps {
   apiKey: string;
   baseUrl: string;
+  maxRetries: string;
   swipeModel: string;
   chatModel: string;
   thinkingLevel: GeminiThinkingLevel;
@@ -29,6 +31,7 @@ interface GeminiProviderFieldsProps {
 export function GeminiProviderFields({
   apiKey,
   baseUrl,
+  maxRetries,
   swipeModel,
   chatModel,
   thinkingLevel,
@@ -125,8 +128,8 @@ export function GeminiProviderFields({
   const renderModelOptions = (currentCleanValue: string) => {
     const hasCurrentInList = models.some((m) => m.id === currentCleanValue);
     const placeholder = apiKey.trim().length < 10
-      ? t.envPage.enterKeyToLoadModels
-      : t.envPage.selectModelPlaceholder;
+      ? t.settings.enterKeyToLoadModels
+      : t.settings.selectModelPlaceholder;
 
     return (
       <>
@@ -144,10 +147,10 @@ export function GeminiProviderFields({
   };
 
   return (
-    <div className="gemini-quick-fields">
+    <div className="provider-subpanel">
       <div className="field">
-        <label htmlFor="quick-gemini-api-key">{t.envPage.geminiApiKeyLabel}</label>
-        <p id="gemini-key-hint" className="field-hint">{t.envPage.geminiApiKeyHint}</p>
+        <label htmlFor="quick-gemini-api-key">{t.settings.geminiApiKeyLabel}</label>
+        <p id="gemini-key-hint" className="field-hint">{t.settings.geminiApiKeyHint}</p>
         <div className="secret-input-row">
           <input
             id="quick-gemini-api-key"
@@ -163,32 +166,34 @@ export function GeminiProviderFields({
           />
           <button
             type="button"
-            className="secondary secret-toggle-btn"
+            className="secondary"
             aria-pressed={revealed}
             onClick={onToggleReveal}
           >
-            {revealed ? t.envPage.hideSecret : t.envPage.showSecret}
+            {revealed ? <Icons.EyeOff size={15} /> : <Icons.Eye size={15} />}
+            {revealed ? t.settings.hideSecret : t.settings.showSecret}
           </button>
           <button
             type="button"
-            className="secondary secret-toggle-btn"
+            className="secondary"
             disabled={loading || apiKey.trim().length < 10}
             onClick={() => {
               void fetchModels(apiKey, baseUrl);
             }}
           >
-            {loading ? t.envPage.loadingModelsButton : t.envPage.loadModelsButton}
+            <Icons.Refresh size={15} />
+            {loading ? t.settings.loadingModelsButton : t.settings.loadModelsButton}
           </button>
         </div>
         {loadError && <p className="error-text" role="alert">{loadError}</p>}
         {!loadError && models.length > 0 && (
-          <p className="success-text" role="status">{t.envPage.modelsLoadedStatus(models.length)}</p>
+          <p className="success-text" role="status">{t.settings.modelsLoadedStatus(models.length)}</p>
         )}
       </div>
 
       <div className="grid-2">
         <div className="field">
-          <label htmlFor="quick-gemini-swipe-model">{t.envPage.geminiSwipeModelLabel}</label>
+          <label htmlFor="quick-gemini-swipe-model">{t.settings.geminiSwipeModelLabel}</label>
           <select
             id="quick-gemini-swipe-model"
             name="GEMINI_SWIPE_MODEL"
@@ -200,7 +205,7 @@ export function GeminiProviderFields({
           </select>
         </div>
         <div className="field">
-          <label htmlFor="quick-gemini-chat-model">{t.envPage.geminiChatModelLabel}</label>
+          <label htmlFor="quick-gemini-chat-model">{t.settings.geminiChatModelLabel}</label>
           <select
             id="quick-gemini-chat-model"
             name="GEMINI_CHAT_MODEL"
@@ -213,22 +218,44 @@ export function GeminiProviderFields({
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor="quick-gemini-thinking-level">{t.envPage.geminiThinkingLevelLabel}</label>
-        <p id="gemini-thinking-hint" className="field-hint">{t.envPage.geminiThinkingLevelHint}</p>
-        <select
-          id="quick-gemini-thinking-level"
-          name="GEMINI_THINKING_LEVEL"
-          value={thinkingLevel}
-          aria-describedby="gemini-thinking-hint"
-          onChange={(e) => onChangeField("GEMINI_THINKING_LEVEL", e.target.value)}
-        >
-          {availableThinkingLevels.map((level) => (
-            <option key={level} value={level}>
-              {t.envPage.thinkingLevels[level]}
-            </option>
-          ))}
-        </select>
+      <div className="grid-3">
+        <div className="field">
+          <label htmlFor="quick-gemini-thinking-level">{t.settings.geminiThinkingLevelLabel}</label>
+          <select
+            id="quick-gemini-thinking-level"
+            name="GEMINI_THINKING_LEVEL"
+            value={thinkingLevel}
+            onChange={(e) => onChangeField("GEMINI_THINKING_LEVEL", e.target.value)}
+          >
+            {availableThinkingLevels.map((level) => (
+              <option key={level} value={level}>
+                {t.settings.thinkingLevels[level]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="gemini-base-url">{t.settings.geminiBaseUrlLabel}</label>
+          <input
+            id="gemini-base-url"
+            type="url"
+            value={baseUrl}
+            placeholder="https://generativelanguage.googleapis.com/v1beta"
+            spellCheck={false}
+            onChange={(e) => onChangeField("GEMINI_BASE_URL", e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="gemini-max-retries">{t.settings.geminiMaxRetriesLabel}</label>
+          <input
+            id="gemini-max-retries"
+            type="number"
+            min={0}
+            max={10}
+            value={maxRetries}
+            onChange={(e) => onChangeField("GEMINI_MAX_RETRIES", e.target.value)}
+          />
+        </div>
       </div>
     </div>
   );

@@ -8,15 +8,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useNavigate } from "react-router-dom";
 import type { AppMode, LogEntry, RunCupiBotResult, SwipeProgress } from "../../../shared/types.js";
 import type { BrowserSessionStatus } from "../../../shared/ipc.js";
 import { useSound } from "./SoundContext";
 
-const MAX_LOGS = 500;
+const MAX_LOGS = 600;
+const LAST_RESULT_STORAGE_KEY = "cupibot.lastResult";
 
 interface SessionContextValue {
   lastResult: RunCupiBotResult | null;
+  dismissLastResult: () => void;
   logs: LogEntry[];
   clearLogs: () => void;
   appendLog: (entry: Omit<LogEntry, "ts"> & { ts?: Date }) => void;
@@ -35,10 +36,23 @@ interface SessionContextValue {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
+function readPersistedResult(): RunCupiBotResult | null {
+  try {
+    const raw = window.localStorage.getItem(LAST_RESULT_STORAGE_KEY);
+
+    if (!raw) {
+      return null;
+    }
+
+    return JSON.parse(raw) as RunCupiBotResult;
+  } catch {
+    return null;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const navigate = useNavigate();
   const { play } = useSound();
-  const [lastResult, setLastResult] = useState<RunCupiBotResult | null>(null);
+  const [lastResult, setLastResult] = useState<RunCupiBotResult | null>(readPersistedResult);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [running, setRunning] = useState(false);
   const [loginRunning, setLoginRunning] = useState(false);
@@ -49,6 +63,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const clearLogs = useCallback(() => {
     setLogs([]);
+  }, []);
+
+  const dismissLastResult = useCallback(() => {
+    setLastResult(null);
+
+    try {
+      window.localStorage.removeItem(LAST_RESULT_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   const appendLog = useCallback((entry: Omit<LogEntry, "ts"> & { ts?: Date }) => {
@@ -87,8 +111,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const unsubComplete = window.cupibot.onComplete((result) => {
       setRunning(false);
       setLastResult(result);
+
+      try {
+        window.localStorage.setItem(LAST_RESULT_STORAGE_KEY, JSON.stringify(result));
+      } catch {
+        // ignore storage errors
+      }
+
       play(result.ok ? "success" : "error");
-      navigate("/summary");
     });
 
     const unsubLoginComplete = window.cupibot.onBrowserLoginComplete(() => {
@@ -102,11 +132,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       unsubComplete();
       unsubLoginComplete();
     };
-  }, [navigate, play]);
+  }, [play]);
 
   const value = useMemo(
     () => ({
       lastResult,
+      dismissLastResult,
       logs,
       clearLogs,
       appendLog,
@@ -124,6 +155,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }),
     [
       lastResult,
+      dismissLastResult,
       logs,
       clearLogs,
       appendLog,

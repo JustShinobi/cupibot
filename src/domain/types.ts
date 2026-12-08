@@ -4,7 +4,7 @@ export type Platform = "tinder" | "bumble";
 
 export type AiProviderId = "ollama" | "gemini";
 
-export type UiLanguage = "pt-BR" | "es";
+export type UiLanguage = "pt-BR" | "es" | "en";
 
 export type GeminiThinkingLevel =
   | "default"

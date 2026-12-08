@@ -3,8 +3,9 @@ import { useI18n } from "../context/I18nContext";
 import { useSound } from "../context/SoundContext";
 
 const OPTIONS: ReadonlyArray<{ code: UiLanguage; label: string }> = [
-  { code: "pt-BR", label: "PT-BR" },
+  { code: "pt-BR", label: "PT" },
   { code: "es", label: "ES" },
+  { code: "en", label: "EN" },
 ];
 
 export function LanguageToggle() {

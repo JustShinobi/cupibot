@@ -1,14 +1,30 @@
 import fs from "node:fs";
 import path from "node:path";
+import { resolveAiLanguage } from "../../../src/config/ai-config.js";
+import { setDataDir } from "../../../src/config/data-dir.js";
+import { reloadEnv } from "../../../src/config/env.js";
 import { ConversationStore, parseHistoricalExport } from "../../../src/infrastructure/storage/conversation-store.js";
 import { InstagramStore } from "../../../src/infrastructure/storage/instagram-store.js";
 import { UnmatchStore } from "../../../src/infrastructure/storage/unmatch-store.js";
-import type { ConversationListItem, AnalysisReportData } from "../../shared/ipc.js";
+import type {
+  AnalysisReportData,
+  AnswerRuntimeQuestionInput,
+  ConversationListItem,
+} from "../../shared/ipc.js";
 import {
   assertPathInsideRoot,
   assertSafeFileName,
 } from "../../shared/path-safety.js";
-import { resolveDataFile } from "../data-path.js";
+import { getCupiBotDataDir, resolveDataFile } from "../data-path.js";
+
+const SAFE_LANG_DIR_RE = /^[a-z0-9_-]+$/i;
+
+interface RuntimeQuestionRecord {
+  question: string;
+  answer: string;
+  askedBy: string;
+  askedAt?: string;
+}
 
 function readJsonFile<T>(filePath: string, fallback: T): T {
   if (!fs.existsSync(filePath)) {
@@ -87,6 +103,111 @@ export class DataService {
     const filePath = resolveDataFile("context", "runtime-context.json");
 
     return readJsonFile(filePath, []);
+  }
+
+  answerRuntimeQuestion(input: AnswerRuntimeQuestionInput): void {
+    const targetQuestion = String(input.question ?? "").trim();
+
+    if (!targetQuestion) {
+      throw new Error("question is required");
+    }
+
+    const answer = String(input.answer ?? "").trim();
+    const runtimePath = resolveDataFile("context", "runtime-context.json");
+    const rawList = readJsonFile<unknown[]>(runtimePath, []);
+    const entries: RuntimeQuestionRecord[] = Array.isArray(rawList)
+      ? rawList.map((item) => {
+        const record = (item ?? {}) as Record<string, unknown>;
+
+        return {
+          question: String(record.question ?? ""),
+          answer: String(record.answer ?? ""),
+          askedBy: String(record.askedBy ?? ""),
+          ...(typeof record.askedAt === "string" ? { askedAt: record.askedAt } : {}),
+        };
+      })
+      : [];
+
+    const normalizedTarget = targetQuestion.toLowerCase();
+    let matched = false;
+    const updated = entries.map((entry) => {
+      if (entry.question.trim().toLowerCase() === normalizedTarget) {
+        matched = true;
+
+        return { ...entry, answer };
+      }
+
+      return entry;
+    });
+
+    if (!matched) {
+      updated.push({
+        question: targetQuestion,
+        answer,
+        askedBy: "user",
+        askedAt: new Date().toISOString(),
+      });
+    }
+
+    fs.mkdirSync(path.dirname(runtimePath), { recursive: true });
+    fs.writeFileSync(runtimePath, `${JSON.stringify(updated, null, 2)}\n`, "utf-8");
+
+    if (input.promoteToPersonalContext && answer) {
+      setDataDir(getCupiBotDataDir());
+      reloadEnv();
+      const rawLang = resolveAiLanguage();
+      const safeLang = SAFE_LANG_DIR_RE.test(rawLang) ? rawLang : "espanol";
+      const personalPath = resolveDataFile("config", "ai", safeLang, "personal-context.json");
+      const current = readJsonFile<{ entries?: Array<{ question: string; answer: string }> }>(
+        personalPath,
+        { entries: [] },
+      );
+      const personalEntries = Array.isArray(current.entries) ? [...current.entries] : [];
+      const existingIndex = personalEntries.findIndex(
+        (item) => String(item.question ?? "").trim().toLowerCase() === normalizedTarget,
+      );
+
+      if (existingIndex >= 0) {
+        personalEntries[existingIndex] = { question: targetQuestion, answer };
+      } else {
+        personalEntries.push({ question: targetQuestion, answer });
+      }
+
+      fs.mkdirSync(path.dirname(personalPath), { recursive: true });
+      fs.writeFileSync(
+        personalPath,
+        `${JSON.stringify({ entries: personalEntries }, null, 2)}\n`,
+        "utf-8",
+      );
+    }
+  }
+
+  deleteRuntimeQuestion(question: string): void {
+    const normalizedTarget = String(question ?? "").trim().toLowerCase();
+
+    if (!normalizedTarget) {
+      return;
+    }
+
+    const runtimePath = resolveDataFile("context", "runtime-context.json");
+
+    if (!fs.existsSync(runtimePath)) {
+      return;
+    }
+
+    const rawList = readJsonFile<unknown[]>(runtimePath, []);
+
+    if (!Array.isArray(rawList)) {
+      return;
+    }
+
+    const filtered = rawList.filter((item) => {
+      const record = (item ?? {}) as Record<string, unknown>;
+
+      return String(record.question ?? "").trim().toLowerCase() !== normalizedTarget;
+    });
+
+    fs.writeFileSync(runtimePath, `${JSON.stringify(filtered, null, 2)}\n`, "utf-8");
   }
 
   readAnalysisReport(): AnalysisReportData {

@@ -79,7 +79,7 @@ function createWindow(): void {
     minHeight: 640,
     title: "CupiBot",
     show: false,
-    backgroundColor: "#f2f7f9",
+    backgroundColor: "#0c0f14",
     ...(iconPath ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, "../preload/index.mjs"),
@@ -172,6 +172,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.DATA_READ_INSTAGRAMS, () => dataService.readInstagrams());
   ipcMain.handle(IPC_CHANNELS.DATA_READ_UNMATCHES, () => dataService.readUnmatches());
   ipcMain.handle(IPC_CHANNELS.DATA_READ_RUNTIME_CONTEXT, () => dataService.readRuntimeContext());
+  ipcMain.handle(IPC_CHANNELS.DATA_ANSWER_RUNTIME_QUESTION, (_event, input) => {
+    dataService.answerRuntimeQuestion(input);
+  });
+  ipcMain.handle(IPC_CHANNELS.DATA_DELETE_RUNTIME_QUESTION, (_event, question: unknown) => {
+    dataService.deleteRuntimeQuestion(typeof question === "string" ? question : "");
+  });
   ipcMain.handle(IPC_CHANNELS.DATA_READ_ANALYSIS, () => dataService.readAnalysisReport());
 
   ipcMain.handle(IPC_CHANNELS.BOOTSTRAP_CHECK, () => cupibotService.checkBootstrap());

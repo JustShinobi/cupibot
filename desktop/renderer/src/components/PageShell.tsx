@@ -3,28 +3,26 @@ import type { ReactNode } from "react";
 interface PageShellProps {
   title: string;
   subtitle?: string;
-  hero?: string;
-  heroClassName?: string;
+  actions?: ReactNode;
+  wide?: boolean;
   children: ReactNode;
 }
 
 export function PageShell({
   title,
   subtitle,
-  hero,
-  heroClassName = "page-hero",
+  actions,
+  wide = false,
   children,
 }: PageShellProps) {
   return (
-    <div className="page-shell fade-in">
-      {hero && (
-        <div className="page-hero-wrap">
-          <img src={hero} alt="" className={heroClassName} />
-        </div>
-      )}
+    <div className={`page-shell ${wide ? "page-shell--wide" : ""}`}>
       <header className="page-header">
-        <h1 className="page-title">{title}</h1>
-        {subtitle && <p className="page-subtitle">{subtitle}</p>}
+        <div className="page-header-copy">
+          <h1 className="page-title">{title}</h1>
+          {subtitle && <p className="page-subtitle">{subtitle}</p>}
+        </div>
+        {actions && <div className="page-header-actions">{actions}</div>}
       </header>
       {children}
     </div>

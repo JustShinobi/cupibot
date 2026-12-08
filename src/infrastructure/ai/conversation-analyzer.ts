@@ -47,7 +47,9 @@ export class ConversationAnalyzer implements ConversationAnalyzerPort {
     const language = resolveUiLanguage();
     const emptyConversationsLabel = language === "es"
       ? "(sin conversaciones con mensajes)"
-      : "(sem conversas com mensagens)";
+      : language === "en"
+        ? "(no conversations with messages)"
+        : "(sem conversas com mensagens)";
 
     const prompt = this.config.systemPrompt
       .replace("{metricsJson}", JSON.stringify(metrics, null, 2))
@@ -83,9 +85,12 @@ export class ConversationAnalyzer implements ConversationAnalyzerPort {
       fs.mkdirSync(contextDir, { recursive: true });
     }
 
-    const title = resolveUiLanguage() === "es"
+    const lang = resolveUiLanguage();
+    const title = lang === "es"
       ? "Informe de análisis"
-      : "Relatório de análise";
+      : lang === "en"
+        ? "Analysis report"
+        : "Relatório de análise";
     const header = `# ${title} - ${report.generatedAt}\n\n`;
     fs.writeFileSync(reportPath, header + report.reportMarkdown, "utf-8");
 

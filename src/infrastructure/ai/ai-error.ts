@@ -89,6 +89,12 @@ export function formatAiFailure(
   };
 }
 
+function tr(language: UiLanguage, ptBr: string, es: string, en: string): string {
+  if (language === "es") return es;
+  if (language === "en") return en;
+  return ptBr;
+}
+
 function humanizeAiMessage(
   message: string,
   context?: string,
@@ -104,21 +110,30 @@ function humanizeAiMessage(
     || lower.includes("gemini responded with status 401")
     || lower.includes("gemini responded with status 403")
   ) {
-    return language === "es"
-      ? `clave GEMINI_API_KEY ausente o inválida${step} - configúrala en Variables .env`
-      : `chave GEMINI_API_KEY ausente ou inválida${step} - configure-a em Variáveis .env`;
+    return tr(
+      language,
+      `chave GEMINI_API_KEY ausente ou inválida${step} - configure-a em Motor IA & Ajustes`,
+      `clave GEMINI_API_KEY ausente o inválida${step} - configúrala en Motor IA y Ajustes`,
+      `missing or invalid GEMINI_API_KEY${step} - configure it in AI & Settings`,
+    );
   }
 
   if (lower.includes("gemini_swipe_model") || lower.includes("gemini_chat_model") || lower.includes("gemini model is not selected")) {
-    return language === "es"
-      ? `modelo de Gemini no seleccionado${step} - carga los modelos y elige uno en Variables .env`
-      : `modelo do Gemini não selecionado${step} - carregue os modelos e escolha um em Variáveis .env`;
+    return tr(
+      language,
+      `modelo do Gemini não selecionado${step} - carregue os modelos e escolha um em Motor IA & Ajustes`,
+      `modelo de Gemini no seleccionado${step} - carga los modelos y elige uno en Motor IA y Ajustes`,
+      `Gemini model not selected${step} - load available models and choose one in AI & Settings`,
+    );
   }
 
   if (lower.includes("gemini responded with status 429")) {
-    return language === "es"
-      ? `límite de cuota de Gemini alcanzado (HTTP 429)${step} - revisa tu plan o aumenta MIN_DELAY_MS`
-      : `limite de cota do Gemini atingido (HTTP 429)${step} - verifique seu plano ou aumente MIN_DELAY_MS`;
+    return tr(
+      language,
+      `limite de cota do Gemini atingido (HTTP 429)${step} - verifique seu plano ou aumente MIN_DELAY_MS`,
+      `límite de cuota de Gemini alcanzado (HTTP 429)${step} - revisa tu plan o aumenta MIN_DELAY_MS`,
+      `Gemini quota limit reached (HTTP 429)${step} - check your plan or increase MIN_DELAY_MS`,
+    );
   }
 
   if (!isOllamaConnectionError(new Error(message))) {
@@ -126,14 +141,20 @@ function humanizeAiMessage(
   }
 
   if (lower.includes("gemini")) {
-    return language === "es"
-      ? `no se pudo conectar con la API de Gemini${step} - verifica tu conexión a internet o GEMINI_BASE_URL`
-      : `não foi possível conectar à API do Gemini${step} - verifique sua conexão com a internet ou GEMINI_BASE_URL`;
+    return tr(
+      language,
+      `não foi possível conectar à API do Gemini${step} - verifique sua conexão com a internet ou GEMINI_BASE_URL`,
+      `no se pudo conectar con la API de Gemini${step} - verifica tu conexión a internet o GEMINI_BASE_URL`,
+      `could not connect to Gemini API${step} - check your internet connection or GEMINI_BASE_URL`,
+    );
   }
 
-  return language === "es"
-    ? `no se pudo conectar con Ollama${step} - verifica que el servidor esté corriendo en OLLAMA_URL`
-    : `não foi possível conectar ao Ollama${step} - verifique se o servidor está rodando em OLLAMA_URL`;
+  return tr(
+    language,
+    `não foi possível conectar ao Ollama${step} - verifique se o servidor está rodando em OLLAMA_URL`,
+    `no se pudo conectar con Ollama${step} - verifica que el servidor esté corriendo en OLLAMA_URL`,
+    `could not connect to Ollama${step} - make sure the server is running at OLLAMA_URL`,
+  );
 }
 
 export function logAiFailure(

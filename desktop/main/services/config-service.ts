@@ -21,26 +21,31 @@ import { ensureDataDir, getCupiBotDataDir, resolveDataFile } from "../data-path.
 
 const SAFE_LANG_DIR_RE = /^[a-z0-9_-]+$/i;
 
+function pickLabel(uiLanguage: UiLanguage, ptBr: string, es: string, en: string): string {
+  if (uiLanguage === "es") return es;
+  if (uiLanguage === "en") return en;
+  return ptBr;
+}
+
 function buildJsonConfigs(aiLanguage: string, uiLanguage: UiLanguage): ConfigJsonFile[] {
   const safeLang = SAFE_LANG_DIR_RE.test(aiLanguage) ? aiLanguage : "espanol";
-  const isEs = uiLanguage === "es";
 
   return [
     {
       relativePath: "config/ai/beauty-filter.json",
-      label: isEs ? "Filtro de belleza" : "Filtro de beleza",
+      label: pickLabel(uiLanguage, "Filtro de beleza", "Filtro de belleza", "Beauty filter"),
     },
     {
       relativePath: "config/ai/gender-filter.json",
-      label: isEs ? "Filtro de género" : "Filtro de gênero",
+      label: pickLabel(uiLanguage, "Filtro de gênero", "Filtro de género", "Gender filter"),
     },
     {
       relativePath: "config/ai/excluded-names.json",
-      label: isEs ? "Nombres excluidos" : "Nomes excluídos",
+      label: pickLabel(uiLanguage, "Nomes excluídos", "Nombres excluidos", "Excluded names"),
     },
     {
       relativePath: `config/ai/${safeLang}/chat.json`,
-      label: isEs ? "Persona de chat" : "Persona de chat",
+      label: pickLabel(uiLanguage, "Persona de chat", "Persona de chat", "Chat persona"),
     },
     {
       relativePath: `config/ai/${safeLang}/openers.json`,
@@ -48,11 +53,11 @@ function buildJsonConfigs(aiLanguage: string, uiLanguage: UiLanguage): ConfigJso
     },
     {
       relativePath: `config/ai/${safeLang}/personal-context.json`,
-      label: isEs ? "Contexto personal" : "Contexto pessoal",
+      label: pickLabel(uiLanguage, "Contexto pessoal", "Contexto personal", "Personal context"),
     },
     {
       relativePath: `config/ai/${safeLang}/analysis.json`,
-      label: isEs ? "Prompt de análisis" : "Prompt de análise",
+      label: pickLabel(uiLanguage, "Prompt de análise", "Prompt de análisis", "Analysis prompt"),
     },
   ];
 }
@@ -157,13 +162,17 @@ export class ConfigService {
   }
 
   setUiLanguage(language: UiLanguage): void {
-    const safeLanguage: UiLanguage = language === "es" ? "es" : "pt-BR";
+    const safeLanguage: UiLanguage = language === "es"
+      ? "es"
+      : language === "en"
+        ? "en"
+        : "pt-BR";
     const entries = this.readEnv();
     const updated = upsertEnvEntry(
       entries,
       "UI_LANGUAGE",
       safeLanguage,
-      "Idioma da interface e mensagens do sistema: pt-BR (padrão) | es",
+      "Idioma da interface e mensagens do sistema: pt-BR (padrão) | es | en",
     );
 
     this.writeEnv(updated);
@@ -222,9 +231,12 @@ export class ConfigService {
 
       if (appConfig.ai.provider === "gemini" && !appConfig.gemini.apiKey) {
         errors.push(
-          uiLang === "es"
-            ? "GEMINI_API_KEY es obligatoria cuando AI_PROVIDER=gemini"
-            : "GEMINI_API_KEY é obrigatória quando AI_PROVIDER=gemini",
+          pickLabel(
+            uiLang,
+            "GEMINI_API_KEY é obrigatória quando AI_PROVIDER=gemini",
+            "GEMINI_API_KEY es obligatoria cuando AI_PROVIDER=gemini",
+            "GEMINI_API_KEY is required when AI_PROVIDER=gemini",
+          ),
         );
       }
 
@@ -233,9 +245,12 @@ export class ConfigService {
         && (!appConfig.gemini.swipeModel || !appConfig.gemini.chatModel)
       ) {
         errors.push(
-          uiLang === "es"
-            ? "Selecciona GEMINI_SWIPE_MODEL y GEMINI_CHAT_MODEL cargando los modelos de la API"
-            : "Selecione GEMINI_SWIPE_MODEL e GEMINI_CHAT_MODEL carregando os modelos da API",
+          pickLabel(
+            uiLang,
+            "Selecione GEMINI_SWIPE_MODEL e GEMINI_CHAT_MODEL carregando os modelos da API",
+            "Selecciona GEMINI_SWIPE_MODEL y GEMINI_CHAT_MODEL cargando los modelos de la API",
+            "Select GEMINI_SWIPE_MODEL and GEMINI_CHAT_MODEL after loading models from the API",
+          ),
         );
       }
     } catch (error) {

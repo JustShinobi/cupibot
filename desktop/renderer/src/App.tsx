@@ -1,44 +1,51 @@
-import { useEffect, useState } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import type { BootstrapProgress } from "../../shared/bootstrap-progress.js";
-import { BRAND } from "./constants/branding";
+import { BRAND, REPO_URL } from "./constants/branding";
 import { I18nProvider, useI18n } from "./context/I18nContext";
-import { SessionProvider } from "./context/SessionContext";
+import { SessionProvider, useSession } from "./context/SessionContext";
 import { SoundProvider, useSound } from "./context/SoundContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { BootstrapProgressBar } from "./components/BootstrapProgressBar";
+import { Icons } from "./components/Icons";
 import { LanguageToggle } from "./components/LanguageToggle";
 import { SoundToggle } from "./components/SoundToggle";
-import { GitHubStarCard } from "./components/GitHubStarCard";
-import { DashboardPage } from "./pages/DashboardPage";
-import { SummaryPage } from "./pages/SummaryPage";
-import { EnvConfigPage } from "./pages/EnvConfigPage";
-import { JsonConfigPage } from "./pages/JsonConfigPage";
-import { DataPage } from "./pages/DataPage";
-import { SetupPage } from "./pages/SetupPage";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { CommandCenterPage } from "./pages/CommandCenterPage";
+import { PreferencesPage } from "./pages/PreferencesPage";
+import { ActivityDataPage } from "./pages/ActivityDataPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { PENDING_QUESTIONS_CHANGED_EVENT } from "./utils/format";
 
-function AppShell() {
+function WorkspaceLayout() {
   const [bootstrapProgress, setBootstrapProgress] = useState<BootstrapProgress | null>(null);
-  const [preloadMissing, setPreloadMissing] = useState(false);
+  const [pendingQuestionsCount, setPendingQuestionsCount] = useState(0);
   const { play } = useSound();
   const { t } = useI18n();
+  const { running } = useSession();
 
-  const navItems = [
-    { to: "/", label: t.nav.run },
-    { to: "/summary", label: t.nav.summary },
-    { to: "/env", label: t.nav.env },
-    { to: "/configs", label: t.nav.configs },
-    { to: "/data", label: t.nav.data },
-    { to: "/setup", label: t.nav.setup },
-  ] as const;
-
-  useEffect(() => {
-    if (!window.cupibot?.onBootstrapProgress) {
-      setPreloadMissing(true);
-
+  const refreshPendingBadge = useCallback(async () => {
+    if (!window.cupibot?.readRuntimeContext) {
       return;
     }
 
+    try {
+      const items = (await window.cupibot.readRuntimeContext()) as Array<Record<string, unknown>>;
+      const unanswered = items.filter((item) => !String(item.answer ?? "").trim()).length;
+      setPendingQuestionsCount(unanswered);
+    } catch {
+      // ignore badge errors
+    }
+  }, []);
+
+  useEffect(() => {
     play("open");
+    void refreshPendingBadge();
+
+    const onPendingChanged = () => {
+      void refreshPendingBadge();
+    };
+    window.addEventListener(PENDING_QUESTIONS_CHANGED_EVENT, onPendingChanged);
 
     const unsubscribe = window.cupibot.onBootstrapProgress((progress) => {
       setBootstrapProgress(progress.step === "complete" ? null : progress);
@@ -48,12 +55,96 @@ function AppShell() {
       }
     });
 
-    return unsubscribe;
-  }, [play]);
+    return () => {
+      window.removeEventListener(PENDING_QUESTIONS_CHANGED_EVENT, onPendingChanged);
+      unsubscribe();
+    };
+  }, [play, refreshPendingBadge]);
 
-  if (preloadMissing) {
+  const navItems = [
+    { to: "/", label: t.nav.command, icon: <Icons.Terminal size={16} />, badge: 0 },
+    { to: "/preferences", label: t.nav.preferences, icon: <Icons.Sliders size={16} />, badge: 0 },
+    { to: "/activity", label: t.nav.activity, icon: <Icons.Activity size={16} />, badge: pendingQuestionsCount },
+    { to: "/settings", label: t.nav.settings, icon: <Icons.Cpu size={16} />, badge: 0 },
+  ] as const;
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-lockup">
+          <img src={BRAND.icon} alt={BRAND.name} />
+          <div className="brand-copy">
+            <strong>{BRAND.name}</strong>
+            <span>{t.brand.tagline}</span>
+          </div>
+        </div>
+
+        {running && (
+          <div className="sidebar-running-pill" role="status">
+            <span className="pulse-dot" />
+            <span>{t.sidebar.runningBadge}</span>
+          </div>
+        )}
+
+        <nav aria-label={t.nav.primaryAriaLabel}>
+          {navItems.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.to === "/"}
+              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+              onClick={() => play("click")}
+            >
+              <span className="nav-icon">{link.icon}</span>
+              <span className="nav-label">{link.label}</span>
+              {link.badge > 0 && <span className="nav-badge">{link.badge}</span>}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer-bar">
+          <LanguageToggle />
+          <div className="sidebar-utility-icons">
+            <SoundToggle />
+            <ThemeToggle />
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="icon-utility-btn"
+              aria-label={t.sidebar.githubTitle}
+              title={t.sidebar.githubTitle}
+            >
+              <Icons.Star size={15} />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      <main className="content">
+        <BootstrapProgressBar progress={bootstrapProgress} />
+        <Routes>
+          <Route path="/" element={<CommandCenterPage />} />
+          <Route path="/preferences" element={<PreferencesPage />} />
+          <Route path="/activity" element={<ActivityDataPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/summary" element={<Navigate to="/activity" replace />} />
+          <Route path="/data" element={<Navigate to="/activity" replace />} />
+          <Route path="/configs" element={<Navigate to="/preferences" replace />} />
+          <Route path="/env" element={<Navigate to="/settings" replace />} />
+          <Route path="/setup" element={<Navigate to="/settings" replace />} />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+function AppBootstrapGate() {
+  const { t } = useI18n();
+
+  if (!window.cupibot?.onBootstrapProgress) {
     return (
-      <div className="card" style={{ margin: 24 }}>
+      <div className="panel" style={{ margin: 24, maxWidth: 560 }}>
         <h2 className="page-title">{BRAND.name} {t.preloadError.title}</h2>
         <p className="error-text">
           {t.preloadError.descriptionPrefix} <code>npm run desktop:dev</code>.
@@ -63,60 +154,20 @@ function AppShell() {
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand-lockup">
-          <img src={BRAND.icon} alt={BRAND.name} />
-          <div>
-            <strong>{BRAND.name}</strong>
-            <span>{t.brand.tagline}</span>
-          </div>
-        </div>
-        <nav aria-label={t.nav.primaryAriaLabel}>
-          {navItems.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-              end={link.to === "/"}
-              onClick={() => play("click")}
-            >
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="sidebar-controls">
-          <LanguageToggle />
-          <SoundToggle />
-        </div>
-        <GitHubStarCard />
-        <p className="sidebar-footer">
-          {t.brand.sidebarFooter}
-        </p>
-      </aside>
-      <main className="content">
-        <SessionProvider>
-          <BootstrapProgressBar progress={bootstrapProgress} />
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/summary" element={<SummaryPage />} />
-            <Route path="/env" element={<EnvConfigPage />} />
-            <Route path="/configs" element={<JsonConfigPage />} />
-            <Route path="/data" element={<DataPage />} />
-            <Route path="/setup" element={<SetupPage />} />
-          </Routes>
-        </SessionProvider>
-      </main>
-    </div>
+    <SessionProvider>
+      <WorkspaceLayout />
+    </SessionProvider>
   );
 }
 
 export function App() {
   return (
-    <I18nProvider>
-      <SoundProvider>
-        <AppShell />
-      </SoundProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <SoundProvider>
+          <AppBootstrapGate />
+        </SoundProvider>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }

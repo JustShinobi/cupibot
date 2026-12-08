@@ -96,7 +96,8 @@ export async function runBrowserLogin(
 
     const swipePage = createSwipePage(platform, page);
 
-    const finishBtn = resolveUiLanguage() === "es" ? "Listo" : "Concluir";
+    const uiLang = resolveUiLanguage();
+    const finishBtn = uiLang === "es" ? "Listo" : uiLang === "en" ? "Done" : "Concluir";
     console.log(`[CupiBot] opening ${platform} for manual login`);
     await swipePage.navigate();
     console.log("[CupiBot] log in manually in the browser window");

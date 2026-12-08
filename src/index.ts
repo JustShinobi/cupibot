@@ -20,8 +20,8 @@ async function promptUser(question: string): Promise<string> {
 }
 
 async function selectMode(): Promise<AppMode> {
-  const isEs = resolveUiLanguage() === "es";
-  const menu = isEs
+  const uiLang = resolveUiLanguage();
+  const menu = uiLang === "es"
     ? "\n>> Selecciona un modo:\n" +
       ">>   1. Swipe (Tinder)\n" +
       ">>   2. Chat (Tinder)\n" +
@@ -29,13 +29,21 @@ async function selectMode(): Promise<AppMode> {
       ">>   4. Swipe + Chat (Tinder)\n" +
       ">>   5. Análisis (Tinder)\n" +
       ">> Opción (1/2/3/4/5): "
-    : "\n>> Selecione o modo:\n" +
-      ">>   1. Swipe (Tinder)\n" +
-      ">>   2. Chat (Tinder)\n" +
-      ">>   3. Swipe (Bumble)\n" +
-      ">>   4. Swipe + Chat (Tinder)\n" +
-      ">>   5. Análise (Tinder)\n" +
-      ">> Opção (1/2/3/4/5): ";
+    : uiLang === "en"
+      ? "\n>> Select a mode:\n" +
+        ">>   1. Swipe (Tinder)\n" +
+        ">>   2. Chat (Tinder)\n" +
+        ">>   3. Swipe (Bumble)\n" +
+        ">>   4. Swipe + Chat (Tinder)\n" +
+        ">>   5. Analysis (Tinder)\n" +
+        ">> Option (1/2/3/4/5): "
+      : "\n>> Selecione o modo:\n" +
+        ">>   1. Swipe (Tinder)\n" +
+        ">>   2. Chat (Tinder)\n" +
+        ">>   3. Swipe (Bumble)\n" +
+        ">>   4. Swipe + Chat (Tinder)\n" +
+        ">>   5. Análise (Tinder)\n" +
+        ">> Opção (1/2/3/4/5): ";
   const choice = await promptUser(menu);
 
   switch (choice) {

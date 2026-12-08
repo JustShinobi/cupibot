@@ -38,6 +38,8 @@ export const IPC_CHANNELS = {
   DATA_READ_INSTAGRAMS: "data:readInstagrams",
   DATA_READ_UNMATCHES: "data:readUnmatches",
   DATA_READ_RUNTIME_CONTEXT: "data:readRuntimeContext",
+  DATA_ANSWER_RUNTIME_QUESTION: "data:answerRuntimeQuestion",
+  DATA_DELETE_RUNTIME_QUESTION: "data:deleteRuntimeQuestion",
   DATA_READ_ANALYSIS: "data:readAnalysisReport",
   BOOTSTRAP_CHECK: "bootstrap:check",
   BOOTSTRAP_RUN: "bootstrap:run",
@@ -90,6 +92,12 @@ export interface BrowserSessionStatus {
   bumble: boolean;
 }
 
+export interface AnswerRuntimeQuestionInput {
+  question: string;
+  answer: string;
+  promoteToPersonalContext?: boolean;
+}
+
 export interface CupiBotApi {
   getDataDir(): Promise<string>;
   readEnv(): Promise<EnvVariable[]>;
@@ -108,6 +116,8 @@ export interface CupiBotApi {
   readInstagrams(): Promise<unknown[]>;
   readUnmatches(): Promise<unknown[]>;
   readRuntimeContext(): Promise<unknown[]>;
+  answerRuntimeQuestion(input: AnswerRuntimeQuestionInput): Promise<void>;
+  deleteRuntimeQuestion(question: string): Promise<void>;
   readAnalysisReport(): Promise<AnalysisReportData>;
   checkBootstrap(): Promise<BootstrapStatus>;
   runBootstrap(): Promise<void>;

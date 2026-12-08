@@ -15,12 +15,12 @@ export function BootstrapProgressBar({ progress }: BootstrapProgressBarProps) {
   const showPercent = progress.percent !== null;
 
   return (
-    <div className="bootstrap-progress card">
-      <div className="bootstrap-progress-header">
+    <div className="bootstrap-progress panel">
+      <div className="panel-header-row">
         <strong>{t.bootstrapBar.installing}</strong>
-        {showPercent && <span className="bootstrap-progress-percent">{progress.percent}%</span>}
+        {showPercent && <span className="mono-badge">{progress.percent}%</span>}
       </div>
-      <p className="bootstrap-progress-message">{progress.message}</p>
+      <p className="field-hint">{progress.message}</p>
       <div className="progress-track" aria-hidden="true">
         {showPercent ? (
           <div

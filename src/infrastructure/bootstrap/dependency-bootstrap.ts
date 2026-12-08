@@ -21,8 +21,14 @@ export class BootstrapError extends Error {
   }
 }
 
-function msg(lang: UiLanguage, ptBr: string, es: string): string {
-  return lang === "es" ? es : ptBr;
+function msg(lang: UiLanguage, ptBr: string, es: string, en = enFallback(ptBr)): string {
+  if (lang === "es") return es;
+  if (lang === "en") return en;
+  return ptBr;
+}
+
+function enFallback(ptBr: string): string {
+  return ptBr;
 }
 
 export async function runBrowserBootstrap(
@@ -34,7 +40,7 @@ export async function runBrowserBootstrap(
   console.log("[Bootstrap] checking browser runtime dependencies...");
   onProgress?.(bootstrapProgress(
     "checking",
-    msg(lang, "Verificando navegador...", "Verificando navegador..."),
+    msg(lang, "Verificando navegador...", "Verificando navegador...", "Checking browser..."),
     0,
   ));
 
@@ -42,7 +48,7 @@ export async function runBrowserBootstrap(
 
   onProgress?.(bootstrapProgress(
     "complete",
-    msg(lang, "Navegador pronto", "Navegador listo"),
+    msg(lang, "Navegador pronto", "Navegador listo", "Browser ready"),
     BOOTSTRAP_PERCENT.complete,
   ));
 }
@@ -56,7 +62,7 @@ export async function runDependencyBootstrap(
   console.log("[Bootstrap] checking runtime dependencies...");
   onProgress?.(bootstrapProgress(
     "checking",
-    msg(lang, "Verificando dependências...", "Verificando dependencias..."),
+    msg(lang, "Verificando dependências...", "Verificando dependencias...", "Checking dependencies..."),
     0,
   ));
 
@@ -71,7 +77,7 @@ export async function runDependencyBootstrap(
 
   onProgress?.(bootstrapProgress(
     "complete",
-    msg(lang, "Dependências prontas", "Dependencias listas"),
+    msg(lang, "Dependências prontas", "Dependencias listas", "Dependencies ready"),
     BOOTSTRAP_PERCENT.complete,
   ));
 
@@ -86,7 +92,7 @@ async function ensureChromium(
     console.log("[Bootstrap] Playwright Chromium: installed");
     onProgress?.(bootstrapProgress(
       "chromium",
-      msg(lang, "Chromium já instalado", "Chromium ya instalado"),
+      msg(lang, "Chromium já instalado", "Chromium ya instalado", "Chromium already installed"),
       BOOTSTRAP_PERCENT.chromiumDone,
     ));
 
@@ -97,7 +103,7 @@ async function ensureChromium(
   console.log("[Bootstrap] this may take a few minutes on first run...");
   onProgress?.(bootstrapProgress(
     "chromium",
-    msg(lang, "Baixando Chromium do Playwright...", "Descargando Chromium de Playwright..."),
+    msg(lang, "Baixando Chromium do Playwright...", "Descargando Chromium de Playwright...", "Downloading Playwright Chromium..."),
     null,
   ));
 
@@ -120,7 +126,7 @@ async function ensureChromium(
   console.log("[Bootstrap] Playwright Chromium: ready");
   onProgress?.(bootstrapProgress(
     "chromium",
-    msg(lang, "Chromium pronto", "Chromium listo"),
+    msg(lang, "Chromium pronto", "Chromium listo", "Chromium ready"),
     BOOTSTRAP_PERCENT.chromiumDone,
   ));
 }
@@ -147,7 +153,7 @@ async function ensureOllamaServer(
 ): Promise<void> {
   onProgress?.(bootstrapProgress(
     "ollama-server",
-    msg(lang, "Iniciando servidor Ollama...", "Arrancando servidor Ollama..."),
+    msg(lang, "Iniciando servidor Ollama...", "Arrancando servidor Ollama...", "Starting Ollama server..."),
     BOOTSTRAP_PERCENT.ollamaServer,
   ));
 
@@ -158,7 +164,7 @@ async function ensureOllamaServer(
     console.log(`[Bootstrap] Ollama server: ${baseUrl}`);
     onProgress?.(bootstrapProgress(
       "ollama-server",
-      msg(lang, "Servidor Ollama em execução", "Servidor Ollama en marcha"),
+      msg(lang, "Servidor Ollama em execução", "Servidor Ollama en marcha", "Ollama server running"),
       BOOTSTRAP_PERCENT.complete,
     ));
   } catch (error) {

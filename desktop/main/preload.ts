@@ -23,6 +23,10 @@ const api: CupiBotApi = {
   readInstagrams: () => ipcRenderer.invoke(IPC_CHANNELS.DATA_READ_INSTAGRAMS),
   readUnmatches: () => ipcRenderer.invoke(IPC_CHANNELS.DATA_READ_UNMATCHES),
   readRuntimeContext: () => ipcRenderer.invoke(IPC_CHANNELS.DATA_READ_RUNTIME_CONTEXT),
+  answerRuntimeQuestion: (input) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DATA_ANSWER_RUNTIME_QUESTION, input),
+  deleteRuntimeQuestion: (question) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DATA_DELETE_RUNTIME_QUESTION, question),
   readAnalysisReport: () => ipcRenderer.invoke(IPC_CHANNELS.DATA_READ_ANALYSIS),
   checkBootstrap: () => ipcRenderer.invoke(IPC_CHANNELS.BOOTSTRAP_CHECK),
   runBootstrap: () => ipcRenderer.invoke(IPC_CHANNELS.BOOTSTRAP_RUN),

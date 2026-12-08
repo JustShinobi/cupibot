@@ -3,6 +3,7 @@ import {
   DEFAULT_UI_LANGUAGE,
   getTranslations,
   normalizeUiLanguage,
+  SUPPORTED_UI_LANGUAGES,
   TRANSLATIONS,
 } from "../desktop/renderer/src/i18n/translations.js";
 import { resolveUiLanguage } from "../src/config/env.js";
@@ -29,7 +30,7 @@ function assertNoEmptyStrings(value: unknown, pathLabel = "root"): void {
   }
 
   if (typeof value === "function") {
-    const rendered = (value as (mode: string, seconds: number) => string)("tinder-swipe", 42);
+    const rendered = (value as (a: unknown, b: unknown) => string)(100, 150);
     expect(rendered.trim().length, `empty fn translation at ${pathLabel}`).toBeGreaterThan(0);
 
     return;
@@ -48,34 +49,44 @@ function assertNoEmptyStrings(value: unknown, pathLabel = "root"): void {
   }
 }
 
-describe("UI i18n (pt-BR default + es secondary)", () => {
-  it("uses pt-BR as the default UI language", () => {
+describe("UI i18n (pt-BR default + es + en)", () => {
+  it("resolves pt-BR, es, and en accurately", () => {
     expect(DEFAULT_UI_LANGUAGE).toBe("pt-BR");
+    expect(SUPPORTED_UI_LANGUAGES).toEqual(["pt-BR", "es", "en"]);
     expect(normalizeUiLanguage(undefined)).toBe("pt-BR");
     expect(normalizeUiLanguage("pt-BR")).toBe("pt-BR");
     expect(normalizeUiLanguage("pt")).toBe("pt-BR");
     expect(normalizeUiLanguage("es")).toBe("es");
     expect(normalizeUiLanguage("es-CO")).toBe("es");
+    expect(normalizeUiLanguage("en")).toBe("en");
+    expect(normalizeUiLanguage("en-US")).toBe("en");
+    expect(normalizeUiLanguage("english")).toBe("en");
     expect(resolveUiLanguage("es")).toBe("es");
+    expect(resolveUiLanguage("en")).toBe("en");
+    expect(resolveUiLanguage("en-GB")).toBe("en");
     expect(resolveUiLanguage("pt-BR")).toBe("pt-BR");
   });
 
-  it("maintains strict 1:1 key parity and non-empty strings across pt-BR and es", () => {
+  it("maintains strict 1:1:1 key parity and non-empty strings across pt-BR, es, and en", () => {
     const ptPaths = collectLeafPaths(TRANSLATIONS["pt-BR"]).sort();
     const esPaths = collectLeafPaths(TRANSLATIONS.es).sort();
+    const enPaths = collectLeafPaths(TRANSLATIONS.en).sort();
 
     expect(ptPaths).toEqual(esPaths);
+    expect(ptPaths).toEqual(enPaths);
     assertNoEmptyStrings(getTranslations("pt-BR"), "pt-BR");
     assertNoEmptyStrings(getTranslations("es"), "es");
+    assertNoEmptyStrings(getTranslations("en"), "en");
   });
 
-  it("formats AI failures in pt-BR and es for both Ollama and Gemini", () => {
+  it("formats AI failures in pt-BR, es, and en for both Ollama and Gemini", () => {
     const geminiAuthErr = new AiConsultationError(
       "gemini setup",
       "GEMINI_API_KEY is missing",
     );
-    expect(formatAiFailure(geminiAuthErr, "pt-BR").message).toContain("Variáveis .env");
-    expect(formatAiFailure(geminiAuthErr, "es").message).toContain("Variables .env");
+    expect(formatAiFailure(geminiAuthErr, "pt-BR").message).toContain("Motor IA & Ajustes");
+    expect(formatAiFailure(geminiAuthErr, "es").message).toContain("Motor IA y Ajustes");
+    expect(formatAiFailure(geminiAuthErr, "en").message).toContain("AI & Settings");
 
     const geminiQuotaErr = new AiConsultationError(
       "scoring",
@@ -83,9 +94,11 @@ describe("UI i18n (pt-BR default + es secondary)", () => {
     );
     expect(formatAiFailure(geminiQuotaErr, "pt-BR").message).toContain("HTTP 429");
     expect(formatAiFailure(geminiQuotaErr, "es").message).toContain("HTTP 429");
+    expect(formatAiFailure(geminiQuotaErr, "en").message).toContain("HTTP 429");
 
     const ollamaConnErr = new AiConsultationError("startup", new TypeError("fetch failed"));
     expect(formatAiFailure(ollamaConnErr, "pt-BR").message).toContain("não foi possível conectar ao Ollama");
     expect(formatAiFailure(ollamaConnErr, "es").message).toContain("no se pudo conectar con Ollama");
+    expect(formatAiFailure(ollamaConnErr, "en").message).toContain("could not connect to Ollama");
   });
 });

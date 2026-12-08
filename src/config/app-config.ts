@@ -293,7 +293,9 @@ export function modeLabel(
     case "tinder-swipe-chat":
       return "Tinder Swipe + Chat";
     case "tinder-analisis":
-      return language === "es" ? "Tinder Análisis" : "Tinder Análise";
+      if (language === "es") return "Tinder Análisis";
+      if (language === "en") return "Tinder Analysis";
+      return "Tinder Análise";
   }
 }
 
