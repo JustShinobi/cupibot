@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveAiLanguage } from "../../../src/config/ai-config.js";
+import { resolveActiveAiLanguageFolder } from "../../../src/config/ai-config.js";
 import { setDataDir } from "../../../src/config/data-dir.js";
 import { reloadEnv } from "../../../src/config/env.js";
 import { ConversationStore, parseHistoricalExport } from "../../../src/infrastructure/storage/conversation-store.js";
@@ -19,8 +19,6 @@ import {
   assertSafeFileName,
 } from "../../shared/path-safety.js";
 import { getCupiBotDataDir, resolveDataFile } from "../data-path.js";
-
-const SAFE_LANG_DIR_RE = /^[a-z0-9_-]+$/i;
 
 interface RuntimeQuestionRecord {
   question: string;
@@ -165,8 +163,7 @@ export class DataService {
     if (input.promoteToPersonalContext === true && answer) {
       setDataDir(getCupiBotDataDir());
       reloadEnv();
-      const rawLang = resolveAiLanguage();
-      const safeLang = SAFE_LANG_DIR_RE.test(rawLang) ? rawLang : "espanol";
+      const safeLang = resolveActiveAiLanguageFolder();
       const personalPath = resolveDataFile("config", "ai", safeLang, "personal-context.json");
       const current = readJsonFile<{ entries?: Array<{ question: string; answer: string }> }>(
         personalPath,

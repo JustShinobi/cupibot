@@ -125,6 +125,9 @@ describe("ChatGenerator & ProfileClassifier over AiClientPort", () => {
     const sessionConfig = {
       ...buildSessionConfig(app, "tinder", 8),
       maxSwipes: 1,
+      swipeCooldownMs: 0,
+      restBreakMaxMs: 0,
+      postLikeMatchCheckMs: 0,
       onExtractFailure: "pass" as const,
     };
     const stats = new StatsTracker();
@@ -328,7 +331,7 @@ describe("ChatGenerator & ProfileClassifier over AiClientPort", () => {
       { loadKnownContext: () => [], logUnknownQuestion: () => {} },
       { save: () => {}, loadAll: () => [], hasInstagram: () => false },
       { save: () => {}, loadAll: () => [], isUnmatched: () => false },
-      { ...buildChatConfig(app), chatReplyAll: true, chatDryRun: false },
+      { ...buildChatConfig(app), chatReplyAll: true, chatDryRun: false, chatSendDelayS: 0 },
       buildChatSessionConfig(aiConfig),
     );
 

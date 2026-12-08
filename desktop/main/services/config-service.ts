@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
-import { loadAiConfig, resolveAiLanguage } from "../../../src/config/ai-config.js";
+import { loadAiConfig, resolveActiveAiLanguageFolder } from "../../../src/config/ai-config.js";
 import { loadAnalysisConfig } from "../../../src/config/analysis-config.js";
 import { loadAppConfig, buildSessionConfig } from "../../../src/config/app-config.js";
 import { setDataDir } from "../../../src/config/data-dir.js";
@@ -86,7 +86,7 @@ function copyExampleIfMissing(examplePath: string, targetPath: string): void {
 export class ConfigService {
   private currentAllowedPaths(): string[] {
     const uiLang = resolveUiLanguage();
-    const langs = new Set<string>([resolveAiLanguage(), "portugues", "espanol", "english"]);
+    const langs = new Set<string>([resolveActiveAiLanguageFolder(), "portugues", "espanol", "english"]);
     const allConfigs = [...langs].flatMap((lang) => buildJsonConfigs(lang, uiLang));
 
     return [...new Set(allConfigs.map((c) => c.relativePath))];
@@ -211,7 +211,7 @@ export class ConfigService {
   listJsonConfigs(): ConfigJsonFile[] {
     applyDataDir();
 
-    return buildJsonConfigs(resolveAiLanguage(), resolveUiLanguage());
+    return buildJsonConfigs(resolveActiveAiLanguageFolder(), resolveUiLanguage());
   }
 
   readJson(relativePath: string): string {

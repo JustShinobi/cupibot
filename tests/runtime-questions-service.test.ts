@@ -42,12 +42,26 @@ describe("DataService interactive runtime questions", () => {
       "utf-8",
     );
 
+    const prevAiLang = process.env.AI_LANGUAGE;
+    const prevUiLang = process.env.UI_LANGUAGE;
+    process.env.AI_LANGUAGE = "auto";
+    process.env.UI_LANGUAGE = "pt-BR";
+
+    try {
+      const service = new DataService();
+      service.answerRuntimeQuestion({
+        question: "tienes mascotas?",
+        answer: "sí, tengo un perro golden",
+        promoteToPersonalContext: true,
+      });
+    } finally {
+      if (prevAiLang === undefined) delete process.env.AI_LANGUAGE;
+      else process.env.AI_LANGUAGE = prevAiLang;
+      if (prevUiLang === undefined) delete process.env.UI_LANGUAGE;
+      else process.env.UI_LANGUAGE = prevUiLang;
+    }
+
     const service = new DataService();
-    service.answerRuntimeQuestion({
-      question: "tienes mascotas?",
-      answer: "sí, tengo un perro golden",
-      promoteToPersonalContext: true,
-    });
 
     const updatedRuntime = service.readRuntimeContext() as Array<Record<string, string>>;
     expect(updatedRuntime).toHaveLength(1);

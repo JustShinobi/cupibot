@@ -44,7 +44,7 @@ export function resolveAiLanguage(overrideRaw?: string): string {
 
 const SAFE_AI_LANG_DIR_RE = /^[a-z0-9_-]+$/i;
 
-export function resolveAiLanguageDir(): string {
+export function resolveActiveAiLanguageFolder(): string {
   const rawSetting = envString("AI_LANGUAGE", "auto").trim().toLowerCase();
   const lang = resolveAiLanguage();
 
@@ -59,18 +59,30 @@ export function resolveAiLanguageDir(): string {
   }
 
   if (fs.existsSync(dir)) {
-    return dir;
+    return lang;
   }
 
   if (!rawSetting || rawSetting === "auto") {
-    const fallbackDir = path.join(baseDir, "espanol");
-
-    if (fs.existsSync(fallbackDir)) {
-      return fallbackDir;
+    for (const candidate of ["espanol", "portugues", "english"] as const) {
+      if (fs.existsSync(path.join(baseDir, candidate))) {
+        return candidate;
+      }
     }
   }
 
-  throw new Error(`AI config not found for AI_LANGUAGE="${lang}" at ${dir}`);
+  return lang;
+}
+
+export function resolveAiLanguageDir(): string {
+  const folder = resolveActiveAiLanguageFolder();
+  const baseDir = path.resolve(AI_DIR());
+  const dir = path.join(baseDir, folder);
+
+  if (fs.existsSync(dir)) {
+    return dir;
+  }
+
+  throw new Error(`AI config not found for AI_LANGUAGE="${folder}" at ${dir}`);
 }
 
 export interface GenderFilterConfig {
