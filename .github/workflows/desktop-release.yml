@@ -11,17 +11,31 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: npm
+      - name: Verify release tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          PKG_TAG="v$(node -p "require('./package.json').version")"
+          if [ "$PKG_TAG" != "$TAG" ]; then
+            echo "Tag mismatch: package.json=${PKG_TAG} but git tag=${TAG}"
+            exit 1
+          fi
       - run: npm ci --legacy-peer-deps
       - run: npm run setup
       - run: npm run typecheck
@@ -31,10 +45,14 @@ jobs:
   build:
     needs: test
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-latest
+            platform: linux
+            artifact: cupibot-linux
           - os: macos-latest
             platform: mac
             artifact: cupibot-mac
@@ -43,8 +61,10 @@ jobs:
             artifact: cupibot-win
 
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: npm
@@ -52,10 +72,11 @@ jobs:
       - run: npm run setup
       - run: npm run desktop:build
       - run: npx electron-builder --${{ matrix.platform }} --config electron-builder.yml --publish never
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: ${{ matrix.artifact }}
           path: |
+            release/*.AppImage
             release/*.dmg
             release/*.exe
           if-no-files-found: error
@@ -64,29 +85,42 @@ jobs:
     needs: build
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
       - name: Download installers
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release Atomically
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          mapfile -t FILES < <(find release-artifacts -type f \( -name '*.dmg' -o -name '*.exe' \) | sort)
-          if [ "${#FILES[@]}" -eq 0 ]; then
+          mapfile -t BINARIES < <(find release-artifacts -maxdepth 2 -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*.exe' \) | sort)
+          if [ "${#BINARIES[@]}" -eq 0 ]; then
             echo "no release files found"
             exit 1
           fi
+
+          STAGE_DIR="release-upload"
+          mkdir -p "$STAGE_DIR"
+          for file in "${BINARIES[@]}"; do
+            cp -f "$file" "$STAGE_DIR/$(basename "$file")"
+          done
+
+          (
+            cd "$STAGE_DIR"
+            sha256sum -- * > SHA256SUMS.txt
+          )
+
+          mapfile -t FILES < <(find "$STAGE_DIR" -maxdepth 1 -type f | sort)
 
           echo "release files:"
           printf '  - %s\n' "${FILES[@]}"
@@ -98,17 +132,24 @@ jobs:
           while [ "$attempt" -le "$max_attempts" ]; do
             echo "release attempt ${attempt}/${max_attempts}"
 
-            if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-              if gh release upload "$TAG" "${FILES[@]}" --clobber --repo "${{ github.repository }}"; then
-                echo "release assets uploaded"
-                exit 0
+            uploaded=false
+            if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+              if gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$REPO"; then
+                uploaded=true
               fi
             elif gh release create "$TAG" "${FILES[@]}" \
+              --draft \
               --title "CupiBot ${TAG}" \
               --generate-notes \
-              --repo "${{ github.repository }}"; then
-              echo "release created"
-              exit 0
+              --repo "$REPO"; then
+              uploaded=true
+            fi
+
+            if [ "$uploaded" = true ]; then
+              if gh release edit "$TAG" --draft=false --latest --repo "$REPO"; then
+                echo "release published atomically"
+                exit 0
+              fi
             fi
 
             if [ "$attempt" -eq "$max_attempts" ]; then

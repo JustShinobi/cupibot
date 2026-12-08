@@ -1,6 +1,6 @@
 # CupiBot
 
-[![CI](https://github.com/KevinAndrey96/cupibot/actions/workflows/ci.yml/badge.svg)](https://github.com/KevinAndrey96/cupibot/actions/workflows/ci.yml)
+[![CI](https://github.com/JustShinobi/cupibot/actions/workflows/ci.yml/badge.svg)](https://github.com/JustShinobi/cupibot/actions/workflows/ci.yml)
 [![Licença: AGPL v3](https://img.shields.io/badge/Licen%C3%A7a-AGPL%20v3-blue.svg)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  Se o CupiBot for útil para você, <a href="https://github.com/KevinAndrey96/cupibot">deixe uma estrela no GitHub</a> - não custa nada e ajuda mais pessoas a conhecerem o projeto.
+  Se o CupiBot for útil para você, <a href="https://github.com/JustShinobi/cupibot">deixe uma estrela no GitHub</a> - não custa nada e ajuda mais pessoas a conhecerem o projeto.
 </p>
 
 ---
@@ -79,7 +79,7 @@ Na aba **Setup** você prepara tudo em um só lugar: copiar configurações de e
 
 ### Opção A - Instalador (recomendado)
 
-1. Acesse a página de [**Releases**](https://github.com/KevinAndrey96/cupibot/releases) do repositório.
+1. Acesse a página de [**Releases**](https://github.com/JustShinobi/cupibot/releases) do repositório.
 2. Baixe o instalador da versão mais recente para **macOS** (`.dmg`) ou **Windows** (`.exe`).
 3. Instale e abra o CupiBot.
 
@@ -97,12 +97,12 @@ Isso **não significa que o arquivo está corrompido**. O macOS bloqueia apps ba
 xattr -cr /Applications/CupiBot.app
 ```
 
-> Também é possível baixar builds recentes na aba [**Actions**](https://github.com/KevinAndrey96/cupibot/actions) (artefatos `cupibot-mac` / `cupibot-win`), mas Releases é o caminho mais prático.
+> Também é possível baixar builds recentes na aba [**Actions**](https://github.com/JustShinobi/cupibot/actions) (artefatos `cupibot-mac` / `cupibot-win`), mas Releases é o caminho mais prático.
 
 ### Opção B - A partir do código-fonte
 
 ```bash
-git clone https://github.com/KevinAndrey96/cupibot.git
+git clone https://github.com/JustShinobi/cupibot.git
 cd cupibot
 npm run install:local
 npm run desktop:dev
@@ -217,4 +217,4 @@ npm run desktop:dist       # gerar instalador Mac/Windows em release/
 
 O CupiBot automatiza interações no Tinder e no Bumble. **Use por sua própria conta e risco** - plataformas de relacionamento podem restringir ou suspender contas que utilizem automação. O software é fornecido sem garantias de qualquer tipo.
 
-Distribuído gratuitamente sob a licença **[GNU AGPL v3](LICENSE)**. Se o projeto ajudou você, **[deixe uma estrela no repositório](https://github.com/KevinAndrey96/cupibot)**.
+Distribuído gratuitamente sob a licença **[GNU AGPL v3](LICENSE)**. Se o projeto ajudou você, **[deixe uma estrela no repositório](https://github.com/JustShinobi/cupibot)**.

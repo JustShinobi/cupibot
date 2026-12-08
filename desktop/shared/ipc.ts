@@ -8,6 +8,12 @@ import type {
   SwipeProgress,
   UiLanguage,
 } from "./types.js";
+import type {
+  UpdatePhase,
+  UpdateState,
+  UpdateTargetKind,
+  UpdateUnsupportedReason,
+} from "./updater.js";
 
 export type {
   AiProviderId,
@@ -20,6 +26,12 @@ export type {
   SwipeProgress,
   UiLanguage,
 } from "./types.js";
+export type {
+  UpdatePhase,
+  UpdateState,
+  UpdateTargetKind,
+  UpdateUnsupportedReason,
+};
 
 export const IPC_CHANNELS = {
   CONFIG_READ_ENV: "config:readEnv",
@@ -53,6 +65,11 @@ export const IPC_CHANNELS = {
   CUPIBOT_LOG: "cupibot:log",
   CUPIBOT_PROGRESS: "cupibot:progress",
   CUPIBOT_COMPLETE: "cupibot:complete",
+  UPDATER_GET_STATE: "updater:getState",
+  UPDATER_CHECK: "updater:check",
+  UPDATER_DOWNLOAD_AND_INSTALL: "updater:downloadAndInstall",
+  UPDATER_INSTALL_READY: "updater:installReady",
+  UPDATER_STATE: "updater:state",
 } as const;
 
 export interface EnvVariable {
@@ -125,6 +142,11 @@ export interface CupiBotApi {
   runBrowserLogin(platform: "tinder" | "bumble"): Promise<void>;
   getBrowserSessionStatus(): Promise<BrowserSessionStatus>;
   abortCupiBot(): Promise<void>;
+  getUpdateState(): Promise<UpdateState>;
+  checkForUpdates(): Promise<UpdateState>;
+  downloadAndInstallUpdate(): Promise<UpdateState>;
+  installReadyUpdate(): Promise<void>;
+  onUpdateState(callback: (state: UpdateState) => void): () => void;
   onLog(callback: (entry: LogEntry) => void): () => void;
   onProgress(callback: (progress: SwipeProgress) => void): () => void;
   onBootstrapProgress(callback: (progress: BootstrapProgress) => void): () => void;

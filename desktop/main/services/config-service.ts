@@ -5,7 +5,7 @@ import { loadAiConfig, resolveAiLanguage } from "../../../src/config/ai-config.j
 import { loadAnalysisConfig } from "../../../src/config/analysis-config.js";
 import { loadAppConfig, buildSessionConfig } from "../../../src/config/app-config.js";
 import { setDataDir } from "../../../src/config/data-dir.js";
-import { reloadEnv, resolveUiLanguage } from "../../../src/config/env.js";
+import { isReservedRuntimeEnvKey, reloadEnv, resolveUiLanguage } from "../../../src/config/env.js";
 import {
   mergeMissingEnvEntries,
   parseEnvContent,
@@ -151,7 +151,8 @@ export class ConfigService {
 
   writeEnv(variables: EnvVariable[]): void {
     applyDataDir();
-    writePrivateEnvFile(resolveDataFile(".env"), serializeEnvEntries(variables));
+    const sanitized = variables.filter((entry) => !isReservedRuntimeEnvKey(entry.key));
+    writePrivateEnvFile(resolveDataFile(".env"), serializeEnvEntries(sanitized));
     reloadEnv();
   }
 

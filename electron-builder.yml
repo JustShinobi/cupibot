@@ -2,7 +2,7 @@ appId: com.cupibot.desktop
 productName: CupiBot
 publish: null
 generateUpdatesFilesForAllChannels: false
-artifactName: CupiBot-${version}-${os}.${ext}
+artifactName: CupiBot-${version}-${os}-${arch}.${ext}
 directories:
   output: release
   buildResources: build
@@ -24,7 +24,10 @@ extraResources:
     to: context/instagrams.example.json
 mac:
   target:
-    - dmg
+    - target: dmg
+      arch:
+        - arm64
+        - x64
   category: public.app-category.utilities
   icon: build/icon.png
   # Ad-hoc sign on CI (no Apple Developer ID). Reduces Gatekeeper issues; users may still need README workaround.
@@ -32,10 +35,19 @@ mac:
   gatekeeperAssess: false
 dmg:
   writeUpdateInfo: false
+linux:
+  target:
+    - AppImage
+  category: Utility
+  icon: build/icon.png
+  artifactName: CupiBot-${version}-linux-${arch}.${ext}
 win:
   target:
     - nsis
+    - portable
   icon: build/icon.png
+portable:
+  artifactName: CupiBot-${version}-win-portable-${arch}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

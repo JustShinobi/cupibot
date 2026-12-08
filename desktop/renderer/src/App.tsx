@@ -6,11 +6,13 @@ import { I18nProvider, useI18n } from "./context/I18nContext";
 import { SessionProvider, useSession } from "./context/SessionContext";
 import { SoundProvider, useSound } from "./context/SoundContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { UpdateProvider, useUpdater } from "./context/UpdateContext";
 import { BootstrapProgressBar } from "./components/BootstrapProgressBar";
 import { Icons } from "./components/Icons";
 import { LanguageToggle } from "./components/LanguageToggle";
 import { SoundToggle } from "./components/SoundToggle";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { CommandCenterPage } from "./pages/CommandCenterPage";
 import { PreferencesPage } from "./pages/PreferencesPage";
 import { ActivityDataPage } from "./pages/ActivityDataPage";
@@ -23,6 +25,7 @@ function WorkspaceLayout() {
   const { play } = useSound();
   const { t } = useI18n();
   const { running, lastResult } = useSession();
+  const { state: updateState } = useUpdater();
 
   const refreshPendingBadge = useCallback(async () => {
     if (!window.cupibot?.readRuntimeContext) {
@@ -80,10 +83,27 @@ function WorkspaceLayout() {
         <div className="brand-lockup">
           <img src={BRAND.icon} alt={BRAND.name} />
           <div className="brand-copy">
-            <strong>{BRAND.name}</strong>
+            <div className="brand-title-row">
+              <strong>{BRAND.name}</strong>
+              {updateState?.currentVersion && (
+                <span className="mono-badge">v{updateState.currentVersion}</span>
+              )}
+            </div>
             <span>{t.brand.tagline}</span>
           </div>
         </div>
+
+        {updateState?.latestVersion
+          && (updateState.phase === "available" || updateState.phase === "ready") && (
+          <NavLink
+            to="/settings"
+            className="sidebar-update-pill"
+            onClick={() => play("click")}
+          >
+            <span>{t.updater.sidebarUpdatePill(updateState.latestVersion)}</span>
+            <Icons.Download size={14} />
+          </NavLink>
+        )}
 
         {running && (
           <div className="sidebar-running-pill" role="status">
@@ -128,6 +148,7 @@ function WorkspaceLayout() {
       </aside>
 
       <main className="content">
+        <UpdateBanner />
         <BootstrapProgressBar progress={bootstrapProgress} />
         <Routes>
           <Route path="/" element={<CommandCenterPage />} />
@@ -162,7 +183,9 @@ function AppBootstrapGate() {
 
   return (
     <SessionProvider>
-      <WorkspaceLayout />
+      <UpdateProvider>
+        <WorkspaceLayout />
+      </UpdateProvider>
     </SessionProvider>
   );
 }

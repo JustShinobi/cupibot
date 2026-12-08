@@ -307,4 +307,40 @@ export interface Translations {
     extraKeyLabel: string;
     extraValueLabel: string;
   };
+  updater: {
+    sectionTitle: string;
+    currentVersionLabel: string;
+    packageFormats: {
+      "linux-appimage": string;
+      "win-portable": string;
+      "win-nsis": string;
+      "mac-app": string;
+      dev: string;
+      unsupported: string;
+    };
+    checkButton: string;
+    checkingStatus: string;
+    upToDateStatus: string;
+    idleStatus: string;
+    availableTitle: (version: string) => string;
+    updateAndRestartButton: string;
+    downloadWhileRunningButton: string;
+    restartToApplyButton: string;
+    openReleaseButton: string;
+    dismissBannerAria: string;
+    downloadingStatus: (percent: number | null, downloaded: string, total: string) => string;
+    verifyingStatus: string;
+    readyStatus: (version: string) => string;
+    readyWaitingSessionHint: string;
+    sessionRunningNotice: string;
+    installingStatus: string;
+    errorPrefix: string;
+    sidebarUpdatePill: (version: string) => string;
+    unsupportedHints: {
+      "dev-mode": string;
+      "unsupported-package": string;
+      "read-only-volume": string;
+      "missing-platform-asset": string;
+    };
+  };
 }

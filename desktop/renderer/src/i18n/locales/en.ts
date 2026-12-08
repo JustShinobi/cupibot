@@ -324,4 +324,45 @@ export const en: Translations = {
     extraKeyLabel: "Key",
     extraValueLabel: "Value",
   },
+  updater: {
+    sectionTitle: "Version & Updates",
+    currentVersionLabel: "Installed version",
+    packageFormats: {
+      "linux-appimage": "Linux AppImage",
+      "win-portable": "Windows Portable",
+      "win-nsis": "Windows Installer",
+      "mac-app": "macOS App",
+      dev: "Dev Mode",
+      unsupported: "External package",
+    },
+    checkButton: "Check for updates",
+    checkingStatus: "Checking GitHub Releases...",
+    upToDateStatus: "You are running the latest version.",
+    idleStatus: "Automatic startup update check enabled.",
+    availableTitle: (version) => `New version v${version} available`,
+    updateAndRestartButton: "Update & reopen",
+    downloadWhileRunningButton: "Download update",
+    restartToApplyButton: "Install & reopen now",
+    openReleaseButton: "View release on GitHub",
+    dismissBannerAria: "Dismiss update notice",
+    downloadingStatus: (percent, downloaded, total) =>
+      percent !== null
+        ? `Downloading new binary: ${percent}% (${downloaded} / ${total})`
+        : `Downloading new binary: ${downloaded}`,
+    verifyingStatus: "Verifying binary SHA-256 checksum...",
+    readyStatus: (version) => `Version v${version} downloaded and verified — ready to install.`,
+    readyWaitingSessionHint:
+      "Binary verified and staged. Stop the active session to replace the executable and reopen.",
+    sessionRunningNotice:
+      "Active session detected: download runs in the background without interrupting automation.",
+    installingStatus: "Replacing binary and reopening CupiBot...",
+    errorPrefix: "Update error",
+    sidebarUpdatePill: (version) => `Update v${version}`,
+    unsupportedHints: {
+      "dev-mode": "Running in development mode; automatic binary replacement only runs in packaged builds.",
+      "unsupported-package": "This installation format requires manual download from GitHub Releases.",
+      "read-only-volume": "Move CupiBot.app to your Applications folder before running self-update.",
+      "missing-platform-asset": "No compatible binary for this platform was found in the release.",
+    },
+  },
 };

@@ -35,6 +35,21 @@ const api: CupiBotApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CUPIBOT_BROWSER_LOGIN, platform),
   getBrowserSessionStatus: () => ipcRenderer.invoke(IPC_CHANNELS.CUPIBOT_BROWSER_SESSION_STATUS),
   abortCupiBot: () => ipcRenderer.invoke(IPC_CHANNELS.CUPIBOT_ABORT),
+  getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_STATE),
+  checkForUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_CHECK),
+  downloadAndInstallUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_DOWNLOAD_AND_INSTALL),
+  installReadyUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_INSTALL_READY),
+  onUpdateState: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: unknown) => {
+      callback(state as Parameters<CupiBotApi["onUpdateState"]>[0] extends (s: infer S) => void ? S : never);
+    };
+
+    ipcRenderer.on(IPC_CHANNELS.UPDATER_STATE, listener);
+
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.UPDATER_STATE, listener);
+    };
+  },
   onLog: (callback) => {
     const listener = (_event: Electron.IpcRendererEvent, entry: unknown) => {
       callback(entry as Parameters<CupiBotApi["onLog"]>[0] extends (e: infer E) => void ? E : never);

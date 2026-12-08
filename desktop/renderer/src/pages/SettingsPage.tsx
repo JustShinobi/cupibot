@@ -10,6 +10,7 @@ import { Icons } from "../components/Icons";
 import { PageShell } from "../components/PageShell";
 import { StickySaveBar } from "../components/StickySaveBar";
 import { SwitchField } from "../components/SwitchField";
+import { UpdateSettingsSection } from "../components/UpdateSettingsSection";
 import { useI18n } from "../context/I18nContext";
 import { useSound } from "../context/SoundContext";
 
@@ -233,6 +234,8 @@ export function SettingsPage() {
       )}
 
       <div className="stack-gap">
+        <UpdateSettingsSection />
+
         <section className="panel">
           <h2>{t.settings.providerTitle}</h2>
           <fieldset className="provider-fieldset">

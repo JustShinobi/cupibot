@@ -324,4 +324,45 @@ export const ptBR: Translations = {
     extraKeyLabel: "Chave",
     extraValueLabel: "Valor",
   },
+  updater: {
+    sectionTitle: "Versão & Atualizações",
+    currentVersionLabel: "Versão instalada",
+    packageFormats: {
+      "linux-appimage": "Linux AppImage",
+      "win-portable": "Windows Portable",
+      "win-nsis": "Instalador Windows",
+      "mac-app": "macOS App",
+      dev: "Ambiente Dev",
+      unsupported: "Pacote externo",
+    },
+    checkButton: "Verificar atualizações",
+    checkingStatus: "Consultando GitHub Releases...",
+    upToDateStatus: "Você já está executando a versão mais recente.",
+    idleStatus: "Verificação automática habilitada ao iniciar.",
+    availableTitle: (version) => `Nova versão v${version} disponível`,
+    updateAndRestartButton: "Atualizar e reabrir",
+    downloadWhileRunningButton: "Baixar atualização",
+    restartToApplyButton: "Instalar e reabrir agora",
+    openReleaseButton: "Ver release no GitHub",
+    dismissBannerAria: "Ocultar aviso de atualização",
+    downloadingStatus: (percent, downloaded, total) =>
+      percent !== null
+        ? `Baixando novo binário: ${percent}% (${downloaded} / ${total})`
+        : `Baixando novo binário: ${downloaded}`,
+    verifyingStatus: "Verificando integridade SHA-256 do binário...",
+    readyStatus: (version) => `Versão v${version} baixada e verificada — pronta para aplicar.`,
+    readyWaitingSessionHint:
+      "Binário verificado e pronto. Pare a sessão ativa para substituir o executável e reabrir.",
+    sessionRunningNotice:
+      "Sessão em andamento: o download será concluído em segundo plano sem interromper a automação.",
+    installingStatus: "Substituindo binário e reabrindo o CupiBot...",
+    errorPrefix: "Falha na atualização",
+    sidebarUpdatePill: (version) => `Atualizar v${version}`,
+    unsupportedHints: {
+      "dev-mode": "Executando em modo de desenvolvimento; a substituição automática só ocorre no binário empacotado.",
+      "unsupported-package": "Este formato de instalação requer atualização manual pela página de Releases.",
+      "read-only-volume": "Mova o CupiBot.app para a pasta Aplicativos antes de atualizar automaticamente.",
+      "missing-platform-asset": "Nenhum binário compatível com esta plataforma foi encontrado na release.",
+    },
+  },
 };

@@ -101,6 +101,10 @@ export class CupiBotService {
     return this.running;
   }
 
+  isBusy(): boolean {
+    return this.running || this.bootstrapPromise !== null;
+  }
+
   async getBrowserSessionStatus(): Promise<{ tinder: boolean; bumble: boolean }> {
     return {
       tinder: browserSessionExists("tinder"),

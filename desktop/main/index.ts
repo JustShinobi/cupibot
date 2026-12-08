@@ -1,11 +1,14 @@
+import { BOOT_ENV } from "./boot-env.js";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { IPC_CHANNELS } from "../shared/ipc.js";
+import { DEFAULT_UPDATE_REPO, detectUpdateTarget } from "../shared/updater.js";
 import { ConfigService } from "./services/config-service.js";
 import { DataService } from "./services/data-service.js";
 import { CupiBotService } from "./services/cupibot-service.js";
+import { UpdateService } from "./services/update-service.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
@@ -20,6 +23,7 @@ if (!gotSingleInstanceLock) {
 const configService = new ConfigService();
 const dataService = new DataService();
 const cupibotService = new CupiBotService(() => mainWindow);
+let updateService: UpdateService | null = null;
 
 function resolveRendererUrl(): string | null {
   const rendererUrl = process.env.ELECTRON_RENDERER_URL?.trim();
@@ -202,6 +206,31 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.CUPIBOT_ABORT, () => {
     cupibotService.abort();
   });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_GET_STATE, () => {
+    if (!updateService) {
+      throw new Error("update service not initialized");
+    }
+    return updateService.getState();
+  });
+  ipcMain.handle(IPC_CHANNELS.UPDATER_CHECK, () => {
+    if (!updateService) {
+      throw new Error("update service not initialized");
+    }
+    return updateService.checkForUpdates({ silent: false });
+  });
+  ipcMain.handle(IPC_CHANNELS.UPDATER_DOWNLOAD_AND_INSTALL, () => {
+    if (!updateService) {
+      throw new Error("update service not initialized");
+    }
+    return updateService.downloadAndInstall();
+  });
+  ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL_READY, async () => {
+    if (!updateService) {
+      throw new Error("update service not initialized");
+    }
+    await updateService.installReadyUpdate();
+  });
 }
 
 function focusMainWindow(): void {
@@ -214,6 +243,39 @@ function focusMainWindow(): void {
   }
 
   mainWindow.focus();
+}
+
+function createUpdateService(): UpdateService {
+  const repoSlug = app.isPackaged
+    ? DEFAULT_UPDATE_REPO
+    : (BOOT_ENV.updateRepoOverride ?? DEFAULT_UPDATE_REPO);
+
+  return new UpdateService({
+    currentVersion: app.getVersion(),
+    stagingDir: path.join(app.getPath("userData"), "updates-staging"),
+    repoSlug,
+    detectTarget: () =>
+      detectUpdateTarget({
+        isPackaged: app.isPackaged,
+        platform: process.platform,
+        execPath: process.execPath,
+        appImagePath: BOOT_ENV.appImagePath,
+        portableExePath: BOOT_ENV.portableExePath,
+      }),
+    isSessionRunning: () => cupibotService.isBusy(),
+    onStateChange: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_CHANNELS.UPDATER_STATE, state);
+      }
+    },
+    onQuitForRelaunch: () => {
+      app.releaseSingleInstanceLock();
+      app.quit();
+      setTimeout(() => {
+        app.exit(0);
+      }, 5000).unref();
+    },
+  });
 }
 
 function startApp(): void {
@@ -229,6 +291,9 @@ function startApp(): void {
     );
   }
 
+  updateService = createUpdateService();
+  void updateService.cleanupStaging();
+
   registerIpcHandlers();
   createWindow();
 
@@ -237,6 +302,16 @@ function startApp(): void {
       `[Bootstrap] startup install failed: ${error instanceof Error ? error.message : error}`,
     );
   });
+
+  if (BOOT_ENV.autoUpdateCheck?.trim().toLowerCase() !== "false") {
+    setTimeout(() => {
+      void updateService?.checkForUpdates({ silent: true }).catch((error) => {
+        console.warn(
+          `[Updater] automatic check failed: ${error instanceof Error ? error.message : error}`,
+        );
+      });
+    }, 1500).unref();
+  }
 }
 
 if (gotSingleInstanceLock) {

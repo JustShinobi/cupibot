@@ -7,6 +7,30 @@ let envLoaded = false;
 const loadedEnvKeys = new Set<string>();
 const initialProcessKeys = new Set<string>(Object.keys(process.env));
 
+const RESERVED_RUNTIME_ENV_KEYS = new Set([
+  "APPIMAGE",
+  "APPDIR",
+  "OWD",
+  "ARGV0",
+  "PORTABLE_EXECUTABLE_FILE",
+  "PORTABLE_EXECUTABLE_DIR",
+  "PORTABLE_EXECUTABLE_APP_FILENAME",
+  "CUPIBOT_UPDATE_REPO",
+  "CUPIBOT_APP_ROOT",
+  "ELECTRON_RUN_AS_NODE",
+  "ELECTRON_RENDERER_URL",
+  "NODE_OPTIONS",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "PATH",
+]);
+
+export function isReservedRuntimeEnvKey(key: string): boolean {
+  return RESERVED_RUNTIME_ENV_KEYS.has(key.trim().toUpperCase());
+}
+
 export function loadEnv(forceOverride = false): void {
   if (envLoaded && !forceOverride) {
     return;
@@ -28,6 +52,9 @@ export function loadEnv(forceOverride = false): void {
     const parsed = dotenv.parse(fs.readFileSync(candidatePath, "utf-8"));
 
     for (const [key, value] of Object.entries(parsed)) {
+      if (isReservedRuntimeEnvKey(key)) {
+        continue;
+      }
       if (forceOverride || process.env[key] === undefined) {
         process.env[key] = value;
         loadedEnvKeys.add(key);

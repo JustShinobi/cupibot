@@ -5,4 +5,4 @@ export const BRAND = {
   icon: assetUrl("branding/icon.png"),
 } as const;
 
-export const REPO_URL = "https://github.com/KevinAndrey96/cupibot";
+export const REPO_URL = "https://github.com/JustShinobi/cupibot";
