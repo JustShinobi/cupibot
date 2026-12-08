@@ -348,20 +348,24 @@ export function ActivityDataPage() {
                 </thead>
                 <tbody>
                   {instagrams.map((item, idx) => {
-                    const clean = String(item.handle ?? "").replace(/^@+/, "");
+                    const clean = String(item.handle ?? "").replace(/^@+/, "").trim();
                     return (
                       <tr key={`${clean}-${idx}`}>
                         <td><strong>{item.name}</strong></td>
                         <td>
-                          <a
-                            href={`https://instagram.com/${clean}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="handle-link"
-                          >
-                            @{clean}
-                            <Icons.ExternalLink size={12} />
-                          </a>
+                          {clean ? (
+                            <a
+                              href={`https://instagram.com/${encodeURIComponent(clean)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="handle-link"
+                            >
+                              @{clean}
+                              <Icons.ExternalLink size={12} />
+                            </a>
+                          ) : (
+                            <span>-</span>
+                          )}
                         </td>
                         <td className="muted-cell">{formatDateTime(item.collectedAt, language)}</td>
                         <td className="right-cell">

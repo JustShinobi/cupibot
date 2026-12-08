@@ -139,6 +139,7 @@ function WorkspaceLayout() {
           <Route path="/configs" element={<Navigate to="/preferences" replace />} />
           <Route path="/env" element={<Navigate to="/settings" replace />} />
           <Route path="/setup" element={<Navigate to="/settings" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </div>

@@ -47,7 +47,7 @@
   --color-accent-fg: #FFFFFF;
   --color-success: #10B981;
   --color-warning: #F59E0B;
-  --color-danger: #F43F5E;
+  --color-danger: #F87171;
   --color-danger-btn: #DC2626;
   --color-danger-btn-hover: #B91C1C;
   --scrollbar-thumb: #263142;
@@ -77,7 +77,7 @@
   --color-accent-text: #BE123C;
   --color-accent-fg: #FFFFFF;
   --color-success: #047857;
-  --color-warning: #B45309;
+  --color-warning: #92400E;
   --color-danger: #B91C1C;
   --color-danger-btn: #DC2626;
   --color-danger-btn-hover: #B91C1C;
@@ -498,7 +498,7 @@ input[type="range"] {
 input::placeholder,
 textarea::placeholder {
   color: var(--color-muted);
-  opacity: 0.75;
+  opacity: 1;
 }
 
 input:focus-visible,
@@ -1016,7 +1016,11 @@ button.run-primary-btn {
 
 .terminal-panel {
   color-scheme: dark;
+  --color-muted: #94A3B8;
+  --scrollbar-thumb: #263142;
+  --scrollbar-track: #0C0F14;
   accent-color: var(--color-accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   background: #0C0F14;
   border-color: #263142;
   color: #F1F5F9;
@@ -1163,7 +1167,7 @@ button.chip-btn.active:hover:not(:disabled) {
 
 .log-line.error .log-tag,
 .log-line.error .log-msg {
-  color: #EF4444;
+  color: #F87171;
 }
 
 .tag-editor {
@@ -1213,8 +1217,8 @@ button.chip-btn.active:hover:not(:disabled) {
 }
 
 button.tag-remove-btn {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border-radius: var(--radius-xs);
   background: transparent;
@@ -1669,6 +1673,13 @@ button.disclosure-btn:hover:not(:disabled) {
 
 .sticky-save-bar.is-dirty {
   border-color: color-mix(in srgb, var(--color-warning) 45%, transparent);
+}
+
+.sticky-save-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .sticky-save-actions {

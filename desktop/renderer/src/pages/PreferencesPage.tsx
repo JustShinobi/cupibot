@@ -178,8 +178,17 @@ export function PreferencesPage() {
     }
   };
 
+  const handleDiscard = () => {
+    setErrors([]);
+    setHasError(false);
+    setStatusMessage("");
+    void loadAll();
+  };
+
   const saveAll = async () => {
     if (!loadedOk) {
+      setHasError(true);
+      setStatusMessage(t.errorBoundary.title);
       return;
     }
 
@@ -198,8 +207,11 @@ export function PreferencesPage() {
           contextEntries,
         );
 
-      for (const [relPath, content] of Object.entries(targetRaw)) {
+      for (const content of Object.values(targetRaw)) {
         JSON.parse(content);
+      }
+
+      for (const [relPath, content] of Object.entries(targetRaw)) {
         await window.cupibot.writeJson(relPath, content);
       }
 
@@ -212,7 +224,8 @@ export function PreferencesPage() {
         ? Boolean((JSON.parse(targetRaw[genderPath]) as Record<string, unknown>).enabled ?? filtersDraft.genderEnabled)
         : filtersDraft.genderEnabled;
 
-      let nextEnv = upsertVar(envList, "BEAUTY_FILTER_ENABLED", String(beautyEnabled));
+      const freshEnv = await window.cupibot.readEnv();
+      let nextEnv = upsertVar(freshEnv, "BEAUTY_FILTER_ENABLED", String(beautyEnabled));
       nextEnv = upsertVar(nextEnv, "GENDER_FILTER_ENABLED", String(genderEnabled));
       nextEnv = upsertVar(nextEnv, "BEAUTY_MIN_SCORE", String(filtersDraft.minScore));
       await window.cupibot.writeEnv(nextEnv);
@@ -306,7 +319,16 @@ export function PreferencesPage() {
               </button>
             ))}
           </div>
-          <div id="raw-json-tabpanel" role="tabpanel" className="panel">
+          <div
+            id="raw-json-tabpanel"
+            role="tabpanel"
+            aria-labelledby={
+              configs.findIndex((c) => c.relativePath === selectedRawPath) >= 0
+                ? `raw-tab-${configs.findIndex((c) => c.relativePath === selectedRawPath)}`
+                : undefined
+            }
+            className="panel"
+          >
             <label htmlFor="raw-json-editor" className="mono-label">{selectedRawPath}</label>
             <textarea
               id="raw-json-editor"
@@ -424,7 +446,7 @@ export function PreferencesPage() {
         statusMessage={statusMessage}
         hasError={hasError}
         onSave={() => { void saveAll(); }}
-        onDiscard={() => { void loadAll(); }}
+        onDiscard={handleDiscard}
       />
     </PageShell>
   );

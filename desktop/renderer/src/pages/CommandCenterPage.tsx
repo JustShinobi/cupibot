@@ -400,6 +400,18 @@ export function CommandCenterPage() {
                   </div>
                 </div>
               )}
+              {!lastResult.stats && lastResult.chatSummary && (
+                <div className="kpi-strip">
+                  <div className="kpi-cell">
+                    <strong>{lastResult.chatSummary.cyclesCompleted}</strong>
+                    <span>{t.activity.metrics.cycles}</span>
+                  </div>
+                  <div className="kpi-cell kpi-cell--accent">
+                    <strong>{lastResult.chatSummary.repliesSent}</strong>
+                    <span>{t.activity.metrics.replies}</span>
+                  </div>
+                </div>
+              )}
               <div className="actions-row" style={{ marginTop: 12 }}>
                 <Link to="/activity" className="button secondary compact-btn">
                   {t.command.openFullReport}

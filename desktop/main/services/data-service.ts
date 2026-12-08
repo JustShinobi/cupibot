@@ -101,8 +101,9 @@ export class DataService {
 
   readRuntimeContext(): unknown[] {
     const filePath = resolveDataFile("context", "runtime-context.json");
+    const raw = readJsonFile<unknown>(filePath, []);
 
-    return readJsonFile(filePath, []);
+    return Array.isArray(raw) ? raw : [];
   }
 
   answerRuntimeQuestion(input: AnswerRuntimeQuestionInput): void {

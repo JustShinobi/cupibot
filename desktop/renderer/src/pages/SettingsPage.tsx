@@ -78,6 +78,7 @@ export function SettingsPage() {
   const [showAdvancedTiming, setShowAdvancedTiming] = useState(false);
   const [copiedPath, setCopiedPath] = useState(false);
 
+  const [loadedOk, setLoadedOk] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -85,15 +86,22 @@ export function SettingsPage() {
   const [errors, setErrors] = useState<string[]>([]);
 
   const loadAll = useCallback(async () => {
-    const [loadedVars, dir, boot] = await Promise.all([
-      window.cupibot.readEnv(),
-      window.cupibot.getDataDir(),
-      window.cupibot.checkBootstrap(),
-    ]);
-    setVars(loadedVars);
-    setDataDir(dir);
-    setBootstrap(boot);
-    setDirty(false);
+    try {
+      const [loadedVars, dir, boot] = await Promise.all([
+        window.cupibot.readEnv(),
+        window.cupibot.getDataDir(),
+        window.cupibot.checkBootstrap(),
+      ]);
+      setVars(loadedVars);
+      setDataDir(dir);
+      setBootstrap(boot);
+      setLoadedOk(true);
+      setDirty(false);
+    } catch (error) {
+      setLoadedOk(false);
+      setHasError(true);
+      setStatusMessage(error instanceof Error ? error.message : String(error));
+    }
   }, []);
 
   useEffect(() => {
@@ -139,7 +147,20 @@ export function SettingsPage() {
     setStatusMessage("");
   }, []);
 
+  const handleDiscard = () => {
+    setErrors([]);
+    setHasError(false);
+    setStatusMessage("");
+    void loadAll();
+  };
+
   const saveSettings = async () => {
+    if (!loadedOk) {
+      setHasError(true);
+      setStatusMessage(t.errorBoundary.title);
+      return;
+    }
+
     setSaving(true);
     setErrors([]);
 
@@ -548,7 +569,7 @@ export function SettingsPage() {
         statusMessage={statusMessage}
         hasError={hasError}
         onSave={() => { void saveSettings(); }}
-        onDiscard={() => { void loadAll(); }}
+        onDiscard={handleDiscard}
       />
     </PageShell>
   );

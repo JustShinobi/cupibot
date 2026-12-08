@@ -32,12 +32,13 @@ export function StickySaveBar({
   return (
     <div className={`sticky-save-bar ${dirty ? "is-dirty" : ""}`}>
       <div className="sticky-save-status">
-        {dirty ? (
+        {dirty && (
           <span className="dirty-indicator">
             <span className="status-dot" aria-hidden="true" />
             {dirtyLabel}
           </span>
-        ) : (
+        )}
+        {statusMessage && (
           <span
             className={hasError ? "error-inline" : "success-inline"}
             role={hasError ? "alert" : "status"}
