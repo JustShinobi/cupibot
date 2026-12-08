@@ -109,6 +109,8 @@ export class ConfigService {
 
       if (merged.changed) {
         writePrivateEnvFile(envTargetPath, merged.merged);
+      } else if (process.platform !== "win32") {
+        fs.chmodSync(envTargetPath, 0o600);
       }
     }
 

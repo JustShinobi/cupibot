@@ -60,7 +60,7 @@ async function main(): Promise<void> {
 
   if (!result.ok) {
     if (result.reason === "ai_unavailable" && result.error) {
-      exitOnAiFailure(new Error(result.error.message));
+      exitOnAiFailure(new Error(result.error.message), result.error);
     }
 
     console.error(`[CupiBot] session ended: ${result.reason}`);

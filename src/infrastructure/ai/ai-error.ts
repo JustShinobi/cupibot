@@ -99,6 +99,8 @@ function humanizeAiMessage(
 
   if (
     lower.includes("gemini_api_key")
+    || lower.includes("api key not valid")
+    || lower.includes("api_key_invalid")
     || lower.includes("gemini responded with status 401")
     || lower.includes("gemini responded with status 403")
   ) {
@@ -134,12 +136,15 @@ function humanizeAiMessage(
     : `não foi possível conectar ao Ollama${step} - verifique se o servidor está rodando em OLLAMA_URL`;
 }
 
-export function logAiFailure(error: unknown): void {
+export function logAiFailure(
+  error: unknown,
+  preformatted?: { message: string; context?: string },
+): void {
   console.error("\n========================================");
   console.error("  SESSION STOPPED - AI UNAVAILABLE");
   console.error("========================================");
 
-  const formatted = formatAiFailure(error);
+  const formatted = preformatted ?? formatAiFailure(error);
 
   if (formatted.context) {
     console.error(`  Step:   ${formatted.context}`);
@@ -149,7 +154,10 @@ export function logAiFailure(error: unknown): void {
   console.error("========================================\n");
 }
 
-export function exitOnAiFailure(error: unknown): never {
-  logAiFailure(error);
+export function exitOnAiFailure(
+  error: unknown,
+  preformatted?: { message: string; context?: string },
+): never {
+  logAiFailure(error, preformatted);
   process.exit(1);
 }

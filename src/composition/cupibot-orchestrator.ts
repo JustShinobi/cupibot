@@ -57,28 +57,41 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
   }
 
   try {
-    if (!skipBootstrap) {
-      await runDependencyBootstrap(onBootstrapProgress);
-    }
-  } catch (error) {
-    const message = error instanceof BootstrapError
-      ? error.message
-      : error instanceof Error
+    try {
+      if (!skipBootstrap) {
+        await runDependencyBootstrap(onBootstrapProgress);
+      }
+    } catch (error) {
+      const message = error instanceof BootstrapError
         ? error.message
-        : String(error);
+        : error instanceof Error
+          ? error.message
+          : String(error);
 
-    console.error(`[Bootstrap] setup failed: ${message}`);
+      console.error(`[Bootstrap] setup failed: ${message}`);
 
-    return {
-      ok: false,
-      reason: "bootstrap_failed",
-      mode,
-      durationMs: Date.now() - startedAt,
-      error: { code: "BootstrapError", message },
-    };
-  }
+      return {
+        ok: false,
+        reason: "bootstrap_failed",
+        mode,
+        durationMs: Date.now() - startedAt,
+        error: { code: "BootstrapError", message },
+      };
+    }
 
-  const appConfig = loadAppConfig();
+    let appConfig;
+
+    try {
+      appConfig = loadAppConfig();
+    } catch (error) {
+      return {
+        ok: false,
+        reason: "fatal",
+        mode,
+        durationMs: Date.now() - startedAt,
+        error: formatAiFailure(error),
+      };
+    }
   const platform = modePlatform(mode);
   const label = modeLabel(mode, appConfig.ui.language);
 
@@ -249,7 +262,8 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
     } else {
       await aiRuntime.shutdown();
     }
-
+  }
+  } finally {
     clearShutdownHandlers();
     setLogSink(null);
   }

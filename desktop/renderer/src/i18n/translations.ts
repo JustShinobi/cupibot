@@ -21,7 +21,12 @@ export function normalizeUiLanguage(value: string | null | undefined): UiLanguag
 
   const normalized = value.trim().toLowerCase();
 
-  if (normalized === "es" || normalized.startsWith("es-") || normalized === "espanol") {
+  if (
+    normalized === "es"
+    || normalized.startsWith("es-")
+    || normalized === "espanol"
+    || normalized === "español"
+  ) {
     return "es";
   }
 

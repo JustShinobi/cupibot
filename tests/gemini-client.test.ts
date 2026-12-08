@@ -124,9 +124,16 @@ describe("Gemini model discovery and generationConfig rules", () => {
     const g25Pro = resolveGeminiGenerationConfig("gemini-2.5-pro", 10, 0.1, "default");
     expect(g25Pro).toEqual({
       temperature: 0.1,
-      maxOutputTokens: 1_034,
+      maxOutputTokens: 8_202,
     });
     expect("thinkingConfig" in g25Pro).toBe(false);
+
+    const g25ProMinimalClamp = resolveGeminiGenerationConfig("gemini-2.5-pro", 10, 0.1, "minimal");
+    expect(g25ProMinimalClamp).toEqual({
+      temperature: 0.1,
+      thinkingConfig: { thinkingBudget: 1_024 },
+      maxOutputTokens: 1_280,
+    });
 
     const g25Flash = resolveGeminiGenerationConfig("gemini-2.5-flash", 10, 0.1, "default");
     expect(g25Flash).toEqual({
@@ -134,6 +141,35 @@ describe("Gemini model discovery and generationConfig rules", () => {
       thinkingConfig: { thinkingBudget: 0 },
       maxOutputTokens: 64,
     });
+
+    expect(inferSupportedThinkingLevels("gemini-2.0-flash")).toEqual(["default"]);
+    expect(inferSupportedThinkingLevels("gemma-3-27b-it")).toEqual(["default"]);
+    const nonThinking = resolveGeminiGenerationConfig("gemma-3-27b-it", 10, 0.2, "low");
+    expect(nonThinking).toEqual({
+      temperature: 0.2,
+      maxOutputTokens: 64,
+    });
+    expect("thinkingConfig" in nonThinking).toBe(false);
+  });
+
+  it("extracts and humanizes HTTP 400 API key not valid error on listGeminiModels", async () => {
+    const fetchMock: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          error: { code: 400, message: "API key not valid. Please pass a valid API key." },
+        }),
+        { status: 400 },
+      ));
+
+    let err: unknown;
+    try {
+      await listGeminiModels({ apiKey: "invalid-key-123", fetchImpl: fetchMock });
+    } catch (e) {
+      err = e;
+    }
+
+    expect(formatAiFailure(err, "pt-BR").message).toContain("GEMINI_API_KEY ausente ou inválida");
+    expect(formatAiFailure(err, "es").message).toContain("GEMINI_API_KEY ausente o inválida");
   });
 });
 

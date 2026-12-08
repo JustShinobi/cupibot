@@ -12,16 +12,27 @@ function isBannerOrDividerComment(commentBody: string): boolean {
 function parseRawEnvValue(rawValue: string): string {
   const trimmed = rawValue.trim();
 
-  if (trimmed.length >= 2) {
-    const first = trimmed[0];
-    const last = trimmed[trimmed.length - 1];
+  if (trimmed.startsWith('"') || trimmed.startsWith("'")) {
+    const quote = trimmed[0]!;
+    let escaped = false;
 
-    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      const inner = trimmed.slice(1, -1);
+    for (let i = 1; i < trimmed.length; i++) {
+      const ch = trimmed[i]!;
 
-      return first === '"'
-        ? inner.replace(/\\"/g, '"').replace(/\\\\/g, "\\")
-        : inner;
+      if (quote === '"' && ch === "\\" && !escaped) {
+        escaped = true;
+        continue;
+      }
+
+      if (ch === quote && !escaped) {
+        const inner = trimmed.slice(1, i);
+
+        return quote === '"'
+          ? inner.replace(/\\"/g, '"').replace(/\\\\/g, "\\")
+          : inner;
+      }
+
+      escaped = false;
     }
   }
 

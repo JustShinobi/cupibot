@@ -96,9 +96,17 @@ export class GeminiRuntimeManager implements AiRuntimeManagerPort {
       });
 
       if (!response.ok) {
+        let detail = "";
+        try {
+          const payload = (await response.json()) as { error?: { message?: string } };
+          detail = this.redactSecret(payload.error?.message?.trim() ?? "");
+        } catch {
+          detail = "";
+        }
+
         throw new AiConsultationError(
           "gemini model verification",
-          `gemini responded with status ${response.status} for model "${model}"`,
+          `gemini responded with status ${response.status} for model "${model}"${detail ? `: ${detail}` : ""}`,
         );
       }
     } catch (error) {

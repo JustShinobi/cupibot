@@ -91,7 +91,7 @@ export class SwipeSession {
       try {
         await this.performSwipe(direction);
 
-        if (direction === SwipeDirection.RIGHT && profile) {
+        if (direction === SwipeDirection.RIGHT) {
           this.lastRightProfile = profile;
         }
 
@@ -239,7 +239,7 @@ export class SwipeSession {
           `[AI] profile blocked by safety filter (${error.message}), applying ON_EXTRACT_FAILURE=${this.config.onExtractFailure}`,
         );
 
-        return { direction: fallback, profile: null };
+        return { direction: fallback, profile };
       }
 
       throw error;

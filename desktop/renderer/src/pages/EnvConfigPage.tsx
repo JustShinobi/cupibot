@@ -3,7 +3,7 @@ import type { AiProviderId, EnvVariable, GeminiThinkingLevel } from "../../../sh
 import { GeminiProviderFields } from "../components/GeminiProviderFields";
 import { PageShell } from "../components/PageShell";
 import { useI18n } from "../context/I18nContext";
-import { normalizeUiLanguage } from "../i18n/translations";
+import { getTranslations, normalizeUiLanguage } from "../i18n/translations";
 
 const SECRET_KEY_RE = /(API_KEY|SECRET|TOKEN|PASSWORD)$/i;
 const VALID_THINKING_LEVELS = new Set<GeminiThinkingLevel>([
@@ -93,19 +93,17 @@ export function EnvConfigPage() {
     await window.cupibot.writeEnv(variables);
 
     const savedLang = variables.find((v) => v.key === "UI_LANGUAGE")?.value;
+    const targetLang = savedLang ? normalizeUiLanguage(savedLang) : language;
 
-    if (savedLang) {
-      const normalized = normalizeUiLanguage(savedLang);
-
-      if (normalized !== language) {
-        setLanguage(normalized);
-      }
+    if (targetLang !== language) {
+      setLanguage(targetLang);
     }
 
+    const activeTranslations = getTranslations(targetLang);
     const validation = await window.cupibot.validateConfig();
     setErrors(validation.errors);
     setHasError(!validation.ok);
-    setMessage(validation.ok ? t.envPage.savedOk : t.envPage.savedWithErrors);
+    setMessage(validation.ok ? activeTranslations.envPage.savedOk : activeTranslations.envPage.savedWithErrors);
   };
 
   const activeProvider: AiProviderId = getVarValue("AI_PROVIDER", "ollama").toLowerCase() === "gemini"

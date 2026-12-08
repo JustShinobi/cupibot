@@ -3,7 +3,7 @@ import type { AiProviderId, AppMode } from "../../shared/types.js";
 import type { Platform } from "../../../src/domain/types.js";
 import { loadAppConfig } from "../../../src/config/app-config.js";
 import { setDataDir } from "../../../src/config/data-dir.js";
-import { reloadEnv } from "../../../src/config/env.js";
+import { envString, reloadEnv } from "../../../src/config/env.js";
 import { runCupiBot, runBrowserLogin } from "../../../src/cupibot-runner.js";
 import { browserSessionExists } from "../../../src/infrastructure/persistence/session-storage.js";
 import { isChromiumInstalled } from "../../../src/infrastructure/bootstrap/playwright-bootstrap.js";
@@ -34,17 +34,32 @@ export class CupiBotService {
   }
 
   async checkBootstrap(): Promise<BootstrapStatus> {
-    const appConfig = this.currentAppConfig();
     const ollama = (await locateOllamaBinary()) !== null;
 
-    return {
-      chromium: isChromiumInstalled(),
-      ollama,
-      aiProvider: appConfig.ai.provider,
-      geminiApiKeyConfigured: appConfig.gemini.apiKey.length > 0,
-      geminiModelsConfigured:
-        appConfig.gemini.swipeModel.length > 0 && appConfig.gemini.chatModel.length > 0,
-    };
+    try {
+      const appConfig = this.currentAppConfig();
+
+      return {
+        chromium: isChromiumInstalled(),
+        ollama,
+        aiProvider: appConfig.ai.provider,
+        geminiApiKeyConfigured: appConfig.gemini.apiKey.length > 0,
+        geminiModelsConfigured:
+          appConfig.gemini.swipeModel.length > 0 && appConfig.gemini.chatModel.length > 0,
+      };
+    } catch {
+      const rawProvider = envString("AI_PROVIDER", "ollama").trim().toLowerCase();
+
+      return {
+        chromium: isChromiumInstalled(),
+        ollama,
+        aiProvider: rawProvider === "gemini" ? "gemini" : "ollama",
+        geminiApiKeyConfigured: envString("GEMINI_API_KEY", "").trim().length > 0,
+        geminiModelsConfigured:
+          envString("GEMINI_SWIPE_MODEL", "").trim().length > 0
+          && envString("GEMINI_CHAT_MODEL", "").trim().length > 0,
+      };
+    }
   }
 
   async runBootstrap(): Promise<void> {

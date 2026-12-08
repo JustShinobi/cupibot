@@ -1,4 +1,5 @@
 import { DEFAULT_GEMINI_BASE_URL } from "../../../config/app-config.js";
+import { normalizeApiBaseUrl } from "../../../config/env.js";
 import type { GeminiModelOption, GeminiThinkingLevel } from "../../../domain/types.js";
 import { AiConsultationError } from "../ai-error.js";
 
@@ -6,7 +7,9 @@ const LIST_MODELS_TIMEOUT_MS = 15_000;
 const MAX_MODEL_PAGES = 5;
 
 const EXCLUDED_MODEL_SEGMENT_RE =
-  /(?:^text-embedding|^embedding-|^gemini-embedding|^aqa$|^imagen-|^veo-|^lyria-|^genie-|^deep-research|^antigravity-|-tts\b|-live\b|-transcribe\b|-robotics-|-computer-use|-decision-)/i;
+  /(?:^text-embedding|^embedding-|^gemini-embedding|^aqa$|^imagen-|^veo-|^lyria-|^genie-|^deep-research|^antigravity-|-tts\b|-live\b|-transcribe\b|-robotics-|-computer-use|-decision-|-image(?:-generation)?\b)/i;
+
+const NON_THINKING_MODEL_RE = /^(?:gemini-(?:1\.|2\.0)|gemma-|learnlm-)/i;
 
 interface RawGeminiModelResource {
   name?: string;
@@ -22,6 +25,12 @@ interface ListModelsPayload {
   nextPageToken?: string;
 }
 
+interface GeminiErrorBody {
+  error?: {
+    message?: string;
+  };
+}
+
 export interface ListGeminiModelsOptions {
   apiKey: string;
   baseUrl?: string;
@@ -30,6 +39,12 @@ export interface ListGeminiModelsOptions {
 
 export function normalizeGeminiModelName(model: string): string {
   return model.trim().replace(/^models\//i, "");
+}
+
+export function isNonThinkingGeminiModel(modelId: string): boolean {
+  const clean = normalizeGeminiModelName(modelId);
+
+  return NON_THINKING_MODEL_RE.test(clean);
 }
 
 export function isSamplingDeprecatedModel(modelId: string): boolean {
@@ -44,6 +59,10 @@ export function inferSupportedThinkingLevels(
 ): GeminiThinkingLevel[] {
   const clean = normalizeGeminiModelName(modelId);
 
+  if (isNonThinkingGeminiModel(clean)) {
+    return ["default"];
+  }
+
   if (!thinkingSupported && !/^gemini-(?:2\.5|3|4)/i.test(clean)) {
     return ["default"];
   }
@@ -56,7 +75,11 @@ export function inferSupportedThinkingLevels(
     return ["default", "low", "medium", "high"];
   }
 
-  if (/^gemini-3\.8/i.test(clean) || /^gemini-3(?:\.1)?-pro/i.test(clean)) {
+  if (/^gemini-3-pro/i.test(clean)) {
+    return ["default", "low", "high"];
+  }
+
+  if (/^gemini-3\.8/i.test(clean) || /^gemini-3\.1-pro/i.test(clean)) {
     return ["default", "low", "medium", "high"];
   }
 
@@ -88,17 +111,34 @@ export function resolveGeminiGenerationConfig(
     config.temperature = temperature;
   }
 
+  if (isNonThinkingGeminiModel(clean)) {
+    config.maxOutputTokens = Math.max(requestedMaxOutputTokens, 64);
+
+    return config;
+  }
+
   const is25Flash = /^gemini-2\.5-flash/i.test(clean);
   const is25Pro = /^gemini-2\.5-pro/i.test(clean);
-  const isLegacy25 = is25Flash || is25Pro;
 
-  if (isLegacy25) {
-    if (thinkingLevel === "default" || thinkingLevel === "minimal") {
+  if (is25Flash || is25Pro) {
+    if (thinkingLevel === "default") {
       if (is25Flash) {
         config.thinkingConfig = { thinkingBudget: 0 };
         config.maxOutputTokens = Math.max(requestedMaxOutputTokens, 64);
       } else {
-        config.maxOutputTokens = Math.max(requestedMaxOutputTokens + 1_024, 1_024);
+        config.maxOutputTokens = Math.max(requestedMaxOutputTokens + 8_192, 8_192);
+      }
+
+      return config;
+    }
+
+    if (thinkingLevel === "minimal") {
+      if (is25Flash) {
+        config.thinkingConfig = { thinkingBudget: 0 };
+        config.maxOutputTokens = Math.max(requestedMaxOutputTokens, 64);
+      } else {
+        config.thinkingConfig = { thinkingBudget: 1_024 };
+        config.maxOutputTokens = Math.max(requestedMaxOutputTokens + 1_024, 1_280);
       }
 
       return config;
@@ -124,6 +164,8 @@ export function resolveGeminiGenerationConfig(
 
     if (!supported.includes(effectiveLevel)) {
       if (effectiveLevel === "minimal" && supported.includes("low")) {
+        effectiveLevel = "low";
+      } else if (effectiveLevel === "medium" && supported.includes("low")) {
         effectiveLevel = "low";
       } else if (effectiveLevel === "xhigh" && supported.includes("high")) {
         effectiveLevel = "high";
@@ -161,16 +203,30 @@ function redactKey(text: string, apiKey: string): string {
   return text.replaceAll(apiKey, "[REDACTED]");
 }
 
+async function readGeminiErrorDetail(response: Response, apiKey: string): Promise<string> {
+  try {
+    const payload = (await response.json()) as GeminiErrorBody;
+    const msg = payload.error?.message?.trim() ?? "";
+
+    return redactKey(msg, apiKey);
+  } catch {
+    return "";
+  }
+}
+
 export async function listGeminiModels(
   options: ListGeminiModelsOptions,
 ): Promise<GeminiModelOption[]> {
-  const apiKey = options.apiKey.trim();
+  const apiKey = typeof options.apiKey === "string" ? options.apiKey.trim() : "";
 
   if (!apiKey) {
     throw new AiConsultationError("gemini list models", "GEMINI_API_KEY is missing");
   }
 
-  const baseUrl = (options.baseUrl ?? DEFAULT_GEMINI_BASE_URL).replace(/\/$/, "");
+  const baseUrl = normalizeApiBaseUrl(
+    options.baseUrl ?? DEFAULT_GEMINI_BASE_URL,
+    DEFAULT_GEMINI_BASE_URL,
+  );
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const byId = new Map<string, GeminiModelOption>();
   let pageToken: string | undefined;
@@ -192,9 +248,10 @@ export async function listGeminiModels(
       });
 
       if (!response.ok) {
+        const detail = await readGeminiErrorDetail(response, apiKey);
         throw new AiConsultationError(
           "gemini list models",
-          `gemini responded with status ${response.status}`,
+          `gemini responded with status ${response.status}${detail ? `: ${detail}` : ""}`,
         );
       }
 
@@ -214,7 +271,8 @@ export async function listGeminiModels(
           continue;
         }
 
-        const thinking = Boolean(item.thinking) || /^gemini-(?:2\.5|3|4)/i.test(id);
+        const thinking = !isNonThinkingGeminiModel(id)
+          && (Boolean(item.thinking) || /^gemini-(?:2\.5|3|4)/i.test(id));
 
         byId.set(id, {
           id,

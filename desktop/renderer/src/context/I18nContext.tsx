@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -41,6 +42,7 @@ function readInitialLanguage(): UiLanguage {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<UiLanguage>(readInitialLanguage);
+  const userToggledRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -52,6 +54,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
 
     void window.cupibot.getUiLanguage().then((backendLang) => {
+      if (userToggledRef.current) {
+        return;
+      }
+
       const resolved = normalizeUiLanguage(backendLang);
       setLanguageState(resolved);
 
@@ -64,6 +70,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setLanguage = useCallback((nextLanguage: UiLanguage) => {
+    userToggledRef.current = true;
     const resolved = normalizeUiLanguage(nextLanguage);
     setLanguageState(resolved);
 

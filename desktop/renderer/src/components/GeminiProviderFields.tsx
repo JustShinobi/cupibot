@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GeminiModelOption, GeminiThinkingLevel } from "../../../shared/ipc.js";
 import { useI18n } from "../context/I18nContext";
 
@@ -10,6 +10,10 @@ const ALL_THINKING_LEVELS: readonly GeminiThinkingLevel[] = [
   "high",
   "xhigh",
 ];
+
+function stripModelsPrefix(modelId: string): string {
+  return modelId.trim().replace(/^models\//i, "");
+}
 
 interface GeminiProviderFieldsProps {
   apiKey: string;
@@ -33,14 +37,21 @@ export function GeminiProviderFields({
   onChangeField,
 }: GeminiProviderFieldsProps) {
   const { t } = useI18n();
+  const requestIdRef = useRef(0);
   const [models, setModels] = useState<GeminiModelOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
+  const cleanSwipeModel = stripModelsPrefix(swipeModel);
+  const cleanChatModel = stripModelsPrefix(chatModel);
+
   const fetchModels = useCallback(async (keyToUse: string, urlToUse: string) => {
+    const requestId = ++requestIdRef.current;
+
     if (keyToUse.trim().length < 10 || !window.cupibot?.listGeminiModels) {
       setModels([]);
       setLoadError("");
+      setLoading(false);
 
       return;
     }
@@ -49,20 +60,36 @@ export function GeminiProviderFields({
     setLoadError("");
 
     try {
-      const fetched = await window.cupibot.listGeminiModels(keyToUse.trim(), urlToUse.trim() || undefined);
+      const fetched = await window.cupibot.listGeminiModels(
+        keyToUse.trim(),
+        urlToUse.trim() || undefined,
+      );
+
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
+
       setModels(fetched);
     } catch (error) {
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
+
       setModels([]);
       setLoadError(error instanceof Error ? error.message : String(error));
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (apiKey.trim().length < 10) {
+      requestIdRef.current++;
       setModels([]);
       setLoadError("");
+      setLoading(false);
 
       return;
     }
@@ -75,7 +102,7 @@ export function GeminiProviderFields({
   }, [apiKey, baseUrl, fetchModels]);
 
   const availableThinkingLevels = useMemo<GeminiThinkingLevel[]>(() => {
-    const selected = [swipeModel, chatModel]
+    const selected = [cleanSwipeModel, cleanChatModel]
       .filter(Boolean)
       .map((id) => models.find((m) => m.id === id))
       .filter((m): m is GeminiModelOption => m !== undefined);
@@ -86,7 +113,7 @@ export function GeminiProviderFields({
 
     return ALL_THINKING_LEVELS.filter((level) =>
       selected.every((model) => model.supportedThinkingLevels.includes(level)));
-  }, [models, swipeModel, chatModel]);
+  }, [models, cleanSwipeModel, cleanChatModel]);
 
   useEffect(() => {
     if (!availableThinkingLevels.includes(thinkingLevel)) {
@@ -95,8 +122,8 @@ export function GeminiProviderFields({
     }
   }, [availableThinkingLevels, thinkingLevel, onChangeField]);
 
-  const renderModelOptions = (currentValue: string) => {
-    const hasCurrentInList = models.some((m) => m.id === currentValue);
+  const renderModelOptions = (currentCleanValue: string) => {
+    const hasCurrentInList = models.some((m) => m.id === currentCleanValue);
     const placeholder = apiKey.trim().length < 10
       ? t.envPage.enterKeyToLoadModels
       : t.envPage.selectModelPlaceholder;
@@ -104,8 +131,8 @@ export function GeminiProviderFields({
     return (
       <>
         <option value="">{placeholder}</option>
-        {currentValue && !hasCurrentInList && (
-          <option value={currentValue}>{currentValue}</option>
+        {currentCleanValue && !hasCurrentInList && (
+          <option value={currentCleanValue}>{currentCleanValue}</option>
         )}
         {models.map((model) => (
           <option key={model.id} value={model.id}>
@@ -165,11 +192,11 @@ export function GeminiProviderFields({
           <select
             id="quick-gemini-swipe-model"
             name="GEMINI_SWIPE_MODEL"
-            value={swipeModel}
-            disabled={models.length === 0 && !swipeModel}
+            value={cleanSwipeModel}
+            disabled={models.length === 0 && !cleanSwipeModel}
             onChange={(e) => onChangeField("GEMINI_SWIPE_MODEL", e.target.value)}
           >
-            {renderModelOptions(swipeModel)}
+            {renderModelOptions(cleanSwipeModel)}
           </select>
         </div>
         <div className="field">
@@ -177,11 +204,11 @@ export function GeminiProviderFields({
           <select
             id="quick-gemini-chat-model"
             name="GEMINI_CHAT_MODEL"
-            value={chatModel}
-            disabled={models.length === 0 && !chatModel}
+            value={cleanChatModel}
+            disabled={models.length === 0 && !cleanChatModel}
             onChange={(e) => onChangeField("GEMINI_CHAT_MODEL", e.target.value)}
           >
-            {renderModelOptions(chatModel)}
+            {renderModelOptions(cleanChatModel)}
           </select>
         </div>
       </div>

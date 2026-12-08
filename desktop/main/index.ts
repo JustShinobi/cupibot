@@ -150,7 +150,11 @@ function registerIpcHandlers(): void {
   });
   ipcMain.handle(
     IPC_CHANNELS.CONFIG_LIST_GEMINI_MODELS,
-    (_event, apiKey: string, baseUrl?: string) => configService.listGeminiModels(apiKey, baseUrl),
+    (_event, apiKey: unknown, baseUrl?: unknown) =>
+      configService.listGeminiModels(
+        typeof apiKey === "string" ? apiKey : "",
+        typeof baseUrl === "string" ? baseUrl : undefined,
+      ),
   );
   ipcMain.handle(IPC_CHANNELS.CONFIG_LIST_JSON, () => configService.listJsonConfigs());
   ipcMain.handle(IPC_CHANNELS.CONFIG_READ_JSON, (_event, relativePath: string) =>
