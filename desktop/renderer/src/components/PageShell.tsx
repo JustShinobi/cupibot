@@ -23,7 +23,7 @@ export function PageShell({
         </div>
       )}
       <header className="page-header">
-        <h2 className="page-title">{title}</h2>
+        <h1 className="page-title">{title}</h1>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}
       </header>
       {children}

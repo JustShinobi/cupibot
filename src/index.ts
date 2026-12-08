@@ -1,5 +1,6 @@
 import readline from "node:readline";
 import type { AppMode } from "./config/app-config.js";
+import { resolveUiLanguage } from "./config/env.js";
 import { runCupiBot } from "./cupibot-runner.js";
 import { printCupiBotBanner } from "./ui/banner.js";
 import { exitOnAiFailure } from "./infrastructure/ai/ai-error.js";
@@ -19,15 +20,23 @@ async function promptUser(question: string): Promise<string> {
 }
 
 async function selectMode(): Promise<AppMode> {
-  const choice = await promptUser(
-    "\n>> Select mode:\n" +
+  const isEs = resolveUiLanguage() === "es";
+  const menu = isEs
+    ? "\n>> Selecciona un modo:\n" +
       ">>   1. Swipe (Tinder)\n" +
       ">>   2. Chat (Tinder)\n" +
       ">>   3. Swipe (Bumble)\n" +
       ">>   4. Swipe + Chat (Tinder)\n" +
       ">>   5. Análisis (Tinder)\n" +
-      ">> Choice (1/2/3/4/5): ",
-  );
+      ">> Opción (1/2/3/4/5): "
+    : "\n>> Selecione o modo:\n" +
+      ">>   1. Swipe (Tinder)\n" +
+      ">>   2. Chat (Tinder)\n" +
+      ">>   3. Swipe (Bumble)\n" +
+      ">>   4. Swipe + Chat (Tinder)\n" +
+      ">>   5. Análise (Tinder)\n" +
+      ">> Opção (1/2/3/4/5): ";
+  const choice = await promptUser(menu);
 
   switch (choice) {
     case "2":

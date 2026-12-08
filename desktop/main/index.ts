@@ -90,7 +90,9 @@ function createWindow(): void {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    if (shouldOpenExternalUrl(url)) {
+      void shell.openExternal(url);
+    }
 
     return { action: "deny" };
   });
@@ -137,6 +139,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.CONFIG_READ_ENV, () => configService.readEnv());
   ipcMain.handle(IPC_CHANNELS.CONFIG_WRITE_ENV, (_event, variables) => {
     configService.writeEnv(variables);
+  });
+  ipcMain.handle(IPC_CHANNELS.CONFIG_GET_UI_LANGUAGE, () => configService.getUiLanguage());
+  ipcMain.handle(IPC_CHANNELS.CONFIG_SET_UI_LANGUAGE, (_event, language) => {
+    configService.setUiLanguage(language);
   });
   ipcMain.handle(IPC_CHANNELS.CONFIG_LIST_JSON, () => configService.listJsonConfigs());
   ipcMain.handle(IPC_CHANNELS.CONFIG_READ_JSON, (_event, relativePath: string) =>

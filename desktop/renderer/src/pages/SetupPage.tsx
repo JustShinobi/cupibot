@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
+import type { BootstrapStatus } from "../../../shared/ipc.js";
 import { BRAND } from "../constants/branding";
 import { PageShell } from "../components/PageShell";
+import { useI18n } from "../context/I18nContext";
 import { useSound } from "../context/SoundContext";
 
 export function SetupPage() {
   const { play } = useSound();
+  const { t } = useI18n();
   const [dataDir, setDataDir] = useState("");
-  const [bootstrap, setBootstrap] = useState<{ chromium: boolean; ollama: boolean } | null>(null);
+  const [bootstrap, setBootstrap] = useState<BootstrapStatus | null>(null);
   const [installing, setInstalling] = useState(false);
   const [message, setMessage] = useState("");
+  const [hasError, setHasError] = useState(false);
 
   const refresh = async () => {
     setDataDir(await window.cupibot.getDataDir());
@@ -16,7 +20,7 @@ export function SetupPage() {
   };
 
   useEffect(() => {
-    refresh();
+    void refresh();
 
     const unsubscribe = window.cupibot.onBootstrapProgress((progress) => {
       if (progress.step === "complete") {
@@ -33,7 +37,8 @@ export function SetupPage() {
   const setupConfig = async () => {
     play("click");
     await window.cupibot.setupConfig();
-    setMessage("Configs de ejemplo copiadas si faltaban");
+    setHasError(false);
+    setMessage(t.setupPage.copiedMessage);
     play("success");
     await refresh();
   };
@@ -41,14 +46,16 @@ export function SetupPage() {
   const runBootstrap = async () => {
     setInstalling(true);
     setMessage("");
+    setHasError(false);
     play("start");
 
     try {
       await window.cupibot.runBootstrap();
-      setMessage("Bootstrap completado");
+      setMessage(t.setupPage.bootstrapDoneMessage);
       play("complete");
       await refresh();
     } catch (error) {
+      setHasError(true);
       setMessage(error instanceof Error ? error.message : String(error));
       play("error");
     } finally {
@@ -56,44 +63,56 @@ export function SetupPage() {
     }
   };
 
+  const isGemini = bootstrap?.aiProvider === "gemini";
+
   return (
     <PageShell
-      title="Setup inicial"
-      subtitle="Prepara dependencias, configs y tu entorno local en un solo lugar."
+      title={t.setupPage.title}
+      subtitle={t.setupPage.subtitle}
       hero={BRAND.banner1}
       heroClassName="page-hero page-hero--setup"
     >
       <div className="card">
-        <h3>Directorio de datos</h3>
+        <h2>{t.setupPage.dataDirTitle}</h2>
         <p><code>{dataDir}</code></p>
-        <div className="status-row" style={{ marginTop: 14 }}>
+        <div className="status-row" style={{ marginTop: 16 }}>
           <span className={`status-pill ${bootstrap?.chromium ? "ok" : "bad"}`}>
             <span className="status-dot" />
-            Chromium {bootstrap?.chromium ? "listo" : "pendiente"}
+            Chromium {bootstrap?.chromium ? t.dashboard.ready : t.dashboard.pending}
           </span>
-          <span className={`status-pill ${bootstrap?.ollama ? "ok" : "bad"}`}>
-            <span className="status-dot" />
-            Ollama {bootstrap?.ollama ? "listo" : "pendiente"}
-          </span>
+          {isGemini ? (
+            <span className={`status-pill ${bootstrap?.geminiApiKeyConfigured ? "ok" : "bad"}`}>
+              <span className="status-dot" />
+              Gemini {bootstrap?.geminiApiKeyConfigured ? t.dashboard.geminiReady : t.dashboard.geminiMissingKey}
+            </span>
+          ) : (
+            <span className={`status-pill ${bootstrap?.ollama ? "ok" : "bad"}`}>
+              <span className="status-dot" />
+              Ollama {bootstrap?.ollama ? t.dashboard.ready : t.dashboard.pending}
+            </span>
+          )}
         </div>
       </div>
       <div className="actions">
-        <button onClick={setupConfig}>Copiar configs ejemplo</button>
-        <button className="secondary" onClick={runBootstrap} disabled={installing}>
-          {installing ? "Instalando..." : "Instalar dependencias"}
+        <button type="button" onClick={setupConfig}>{t.setupPage.copyConfigsButton}</button>
+        <button type="button" className="secondary" onClick={runBootstrap} disabled={installing}>
+          {installing ? t.setupPage.installingButton : t.setupPage.installDepsButton}
         </button>
-        <button className="secondary" onClick={() => { play("click"); void refresh(); }}>
-          Verificar
+        <button type="button" className="secondary" onClick={() => { play("click"); void refresh(); }}>
+          {t.setupPage.verifyButton}
         </button>
       </div>
-      {message && <p className="success-text">{message}</p>}
+      {message && (
+        <p className={hasError ? "error-text" : "success-text"} role={hasError ? "alert" : "status"}>
+          {message}
+        </p>
+      )}
       <div className="card">
-        <h3>Dependencias automáticas</h3>
+        <h2>{t.setupPage.autoDepsTitle}</h2>
         <ul>
-          <li>Ollama se instala y arranca automáticamente la primera vez</li>
-          <li>Chromium de Playwright se descarga desde aquí o al iniciar una sesión</li>
-          <li>Los modelos de IA se descargan solos al primer uso</li>
-          <li>Tus gustos y .env viven en el directorio de datos mostrado arriba</li>
+          {t.setupPage.bullets.map((bullet) => (
+            <li key={bullet}>{bullet}</li>
+          ))}
         </ul>
       </div>
     </PageShell>

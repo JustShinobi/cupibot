@@ -3,22 +3,26 @@ import { AiConsultationError } from "./ai-error.js";
 import { validateChatMessage } from "./chat-message-validator.js";
 import { parseChatResponse } from "./chat-response-parser.js";
 import type {
+  AiClientPort,
   ChatGeneratorPort,
   ChatGeneratorResult,
   Conversation,
   PersonalContextEntry,
 } from "../../domain/types.js";
-
-interface OllamaResponse {
-  response: string;
-}
+import { OllamaClient } from "./providers/ollama-client.js";
 
 export class ChatGenerator implements ChatGeneratorPort {
+  private readonly client: AiClientPort;
+
   constructor(
-    private readonly ollamaUrl: string,
+    clientOrOllamaUrl: AiClientPort | string,
     private readonly model: string,
     private readonly aiConfig: AiConfigBundle,
-  ) {}
+  ) {
+    this.client = typeof clientOrOllamaUrl === "string"
+      ? new OllamaClient(clientOrOllamaUrl)
+      : clientOrOllamaUrl;
+  }
 
   async generateReply(
     conversation: Conversation,
@@ -72,7 +76,7 @@ export class ChatGenerator implements ChatGeneratorPort {
       currentPrompt = `${prompt}\n\n` +
         `RECHAZADO (intento ${attempt + 1}). Problemas detectados:\n` +
         `${violations.map((v) => `- ${v}`).join("\n")}\n` +
-        "Reescribe SOLO el mensaje de Kevin evitando esos problemas. Sin explicaciones.";
+        `Reescribe SOLO el mensaje de ${chat.personaName} evitando esos problemas. Sin explicaciones.`;
     }
 
     return { message: "", unknownQuestions: [] };
@@ -128,45 +132,14 @@ export class ChatGenerator implements ChatGeneratorPort {
 
   private async query(prompt: string): Promise<string> {
     const { chat } = this.aiConfig;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), chat.timeoutMs);
 
-    const body = {
+    return this.client.generate({
+      context: "chat reply generation",
       model: this.model,
       prompt,
-      stream: false,
-      options: {
-        temperature: chat.temperature,
-        num_predict: 120,
-      },
-    };
-
-    try {
-      const response = await fetch(`${this.ollamaUrl}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new AiConsultationError(
-          "chat reply generation",
-          `ollama responded with status ${response.status}`,
-        );
-      }
-
-      const data = (await response.json()) as OllamaResponse;
-
-      return data.response;
-    } catch (error) {
-      if (error instanceof AiConsultationError) {
-        throw error;
-      }
-
-      throw new AiConsultationError("chat reply generation", error);
-    } finally {
-      clearTimeout(timeout);
-    }
+      temperature: chat.temperature,
+      maxOutputTokens: 120,
+      timeoutMs: chat.timeoutMs,
+    });
   }
 }

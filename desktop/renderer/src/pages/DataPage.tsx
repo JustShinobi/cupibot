@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import type { ConversationListItem } from "../../../shared/ipc.js";
+import { PageShell } from "../components/PageShell";
+import { useI18n } from "../context/I18nContext";
 
 type DataTab = "conversations" | "instagrams" | "unmatches" | "runtime" | "analysis";
 
 export function DataPage() {
+  const { t } = useI18n();
   const [tab, setTab] = useState<DataTab>("conversations");
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
   const [selectedFile, setSelectedFile] = useState<string>("");
@@ -58,25 +61,29 @@ export function DataPage() {
   };
 
   const tabs: Array<{ id: DataTab; label: string }> = [
-    { id: "conversations", label: "Conversaciones" },
-    { id: "instagrams", label: "Instagrams" },
-    { id: "unmatches", label: "Unmatches" },
-    { id: "runtime", label: "Preguntas pendientes" },
-    { id: "analysis", label: "Informe" },
+    { id: "conversations", label: t.dataPage.tabs.conversations },
+    { id: "instagrams", label: t.dataPage.tabs.instagrams },
+    { id: "unmatches", label: t.dataPage.tabs.unmatches },
+    { id: "runtime", label: t.dataPage.tabs.runtime },
+    { id: "analysis", label: t.dataPage.tabs.analysis },
   ];
 
   return (
-    <div>
-      <h2 className="page-title">Datos de scraping</h2>
-      <div className="tabs">
+    <PageShell title={t.dataPage.title}>
+      <div className="tabs" role="tablist">
         {tabs.map((item) => (
-          <div
+          <button
             key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
             className={`tab ${tab === item.id ? "active" : ""}`}
-            onClick={() => loadTab(item.id)}
+            onClick={() => {
+              void loadTab(item.id);
+            }}
           >
             {item.label}
-          </div>
+          </button>
         ))}
       </div>
 
@@ -86,16 +93,18 @@ export function DataPage() {
             <table>
               <thead>
                 <tr>
-                  <th>Nombre</th>
-                  <th>Mensajes</th>
+                  <th scope="col">{t.dataPage.headers.name}</th>
+                  <th scope="col">{t.dataPage.headers.messages}</th>
                 </tr>
               </thead>
               <tbody>
                 {conversations.map((item) => (
                   <tr
                     key={item.fileName}
-                    style={{ cursor: "pointer", background: selectedFile === item.fileName ? "#222938" : undefined }}
-                    onClick={() => openConversation(item.fileName)}
+                    className={`table-row-clickable ${selectedFile === item.fileName ? "table-row-selected" : ""}`}
+                    onClick={() => {
+                      void openConversation(item.fileName);
+                    }}
                   >
                     <td>{item.name}</td>
                     <td>{item.messageCount}</td>
@@ -119,9 +128,9 @@ export function DataPage() {
           <table>
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>Handle</th>
-                <th>Fecha</th>
+                <th scope="col">{t.dataPage.headers.name}</th>
+                <th scope="col">{t.dataPage.headers.handle}</th>
+                <th scope="col">{t.dataPage.headers.date}</th>
               </tr>
             </thead>
             <tbody>
@@ -142,9 +151,9 @@ export function DataPage() {
           <table>
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>Último mensaje</th>
-                <th>Total</th>
+                <th scope="col">{t.dataPage.headers.name}</th>
+                <th scope="col">{t.dataPage.headers.lastMessage}</th>
+                <th scope="col">{t.dataPage.headers.total}</th>
               </tr>
             </thead>
             <tbody>
@@ -165,16 +174,16 @@ export function DataPage() {
           <table>
             <thead>
               <tr>
-                <th>Pregunta</th>
-                <th>Respuesta</th>
-                <th>Preguntó</th>
+                <th scope="col">{t.dataPage.headers.question}</th>
+                <th scope="col">{t.dataPage.headers.answer}</th>
+                <th scope="col">{t.dataPage.headers.askedBy}</th>
               </tr>
             </thead>
             <tbody>
               {runtime.map((item, index) => (
                 <tr key={index}>
                   <td>{item.question}</td>
-                  <td>{item.answer || "(pendiente)"}</td>
+                  <td>{item.answer || t.dataPage.pendingAnswer}</td>
                   <td>{item.askedBy}</td>
                 </tr>
               ))}
@@ -188,9 +197,9 @@ export function DataPage() {
           {analysisMetrics != null && (
             <pre style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(analysisMetrics, null, 2)}</pre>
           )}
-          <div className="markdown-body">{analysisMarkdown ?? "Sin informe generado aún"}</div>
+          <div className="markdown-body">{analysisMarkdown ?? t.dataPage.noReportYet}</div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

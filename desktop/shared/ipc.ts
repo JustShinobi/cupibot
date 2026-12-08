@@ -1,22 +1,28 @@
 import type {
+  AiProviderId,
   AppMode,
   BootstrapProgress,
   LogEntry,
   RunCupiBotResult,
   SwipeProgress,
+  UiLanguage,
 } from "./types.js";
 
 export type {
+  AiProviderId,
   AppMode,
   BootstrapProgress,
   LogEntry,
   RunCupiBotResult,
   SwipeProgress,
+  UiLanguage,
 } from "./types.js";
 
 export const IPC_CHANNELS = {
   CONFIG_READ_ENV: "config:readEnv",
   CONFIG_WRITE_ENV: "config:writeEnv",
+  CONFIG_GET_UI_LANGUAGE: "config:getUiLanguage",
+  CONFIG_SET_UI_LANGUAGE: "config:setUiLanguage",
   CONFIG_READ_JSON: "config:readJson",
   CONFIG_WRITE_JSON: "config:writeJson",
   CONFIG_VALIDATE: "config:validate",
@@ -47,6 +53,7 @@ export interface EnvVariable {
   key: string;
   value: string;
   comment?: string;
+  leadingComments?: string[];
 }
 
 export interface ConfigJsonFile {
@@ -57,6 +64,8 @@ export interface ConfigJsonFile {
 export interface BootstrapStatus {
   chromium: boolean;
   ollama: boolean;
+  aiProvider: AiProviderId;
+  geminiApiKeyConfigured: boolean;
 }
 
 export interface ConversationListItem {
@@ -80,6 +89,8 @@ export interface CupiBotApi {
   getDataDir(): Promise<string>;
   readEnv(): Promise<EnvVariable[]>;
   writeEnv(variables: EnvVariable[]): Promise<void>;
+  getUiLanguage(): Promise<UiLanguage>;
+  setUiLanguage(language: UiLanguage): Promise<void>;
   listJsonConfigs(): Promise<ConfigJsonFile[]>;
   readJson(relativePath: string): Promise<string>;
   writeJson(relativePath: string, content: string): Promise<void>;

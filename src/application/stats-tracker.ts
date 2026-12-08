@@ -81,6 +81,19 @@ export class StatsTracker implements StatsTrackerPort {
     };
   }
 
+  emitProgress(current: number, max: number): void {
+    if (!this.onProgressCallback) {
+      return;
+    }
+
+    this.onProgressCallback({
+      current,
+      max,
+      stats: this.summary(),
+      filterBreakdown: this.filterBreakdownSummary(),
+    });
+  }
+
   printProgress(current: number, max: number): void {
     const total = this.stats.likes + this.stats.passes;
     const filterRate = total > 0 ? Math.round((this.stats.filtered / total) * 100) : 0;
@@ -96,14 +109,7 @@ export class StatsTracker implements StatsTrackerPort {
         `elapsed: ${elapsed}s`,
     );
 
-    if (this.onProgressCallback) {
-      this.onProgressCallback({
-        current,
-        max,
-        stats: this.summary(),
-        filterBreakdown: this.filterBreakdownSummary(),
-      });
-    }
+    this.emitProgress(current, max);
   }
 
   printSummary(): void {

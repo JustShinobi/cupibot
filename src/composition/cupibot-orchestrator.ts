@@ -1,7 +1,6 @@
 import {
   loadAppConfig,
   modeLabel,
-  modeNeedsOllama,
   modePlatform,
   modelsForMode,
   modeUsesAnalysis,
@@ -19,14 +18,14 @@ import {
   toAiFailure,
   AiConsultationError,
 } from "../infrastructure/ai/ai-error.js";
-import { OllamaManager } from "../infrastructure/ai/ollama-manager.js";
+import { createAiRuntimeManager } from "../infrastructure/ai/providers/provider-factory.js";
 import { BrowserManager } from "../infrastructure/browser/browser-manager.js";
 import {
   BootstrapError,
   runDependencyBootstrap,
 } from "../infrastructure/bootstrap/dependency-bootstrap.js";
 import { setLogSink } from "../infrastructure/logging/logger.js";
-import { createAnalysisSession, createChatSession } from "./create-sessions.js";
+import { createAnalysisSession } from "./create-sessions.js";
 import { createSwipePage } from "./create-pages.js";
 import { runChatSession, runSwipeSession } from "./run-mode.js";
 import type { RunCupiBotOptions, RunCupiBotResult } from "./run-types.js";
@@ -81,51 +80,51 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
 
   const appConfig = loadAppConfig();
   const platform = modePlatform(mode);
-  const label = modeLabel(mode);
+  const label = modeLabel(mode, appConfig.ui.language);
 
   console.log(`[CupiBot] Mode: ${label}`);
+  console.log(`[CupiBot] AI provider: ${appConfig.ai.provider}`);
 
-  const ollamaManager = modeNeedsOllama(mode)
-    ? new OllamaManager(appConfig.ollama.url)
-    : null;
+  const aiRuntime = createAiRuntimeManager(appConfig);
+  const endpointLabel = appConfig.ai.provider === "gemini"
+    ? appConfig.gemini.baseUrl
+    : appConfig.ollama.url;
 
-  if (ollamaManager) {
-    console.log(`[CupiBot] AI server: ${appConfig.ollama.url}`);
+  console.log(`[CupiBot] AI endpoint: ${endpointLabel}`);
 
-    try {
-      await ollamaManager.startServer();
-    } catch (error) {
-      const aiError = error instanceof AiConsultationError
-        ? error
-        : new AiConsultationError("ollama serve", error);
+  try {
+    await aiRuntime.startServer();
+  } catch (error) {
+    const aiError = error instanceof AiConsultationError
+      ? error
+      : new AiConsultationError(`${appConfig.ai.provider} startup`, error);
 
-      return {
-        ok: false,
-        reason: "ai_unavailable",
-        mode,
-        durationMs: Date.now() - startedAt,
-        error: formatAiFailure(aiError),
-      };
-    }
+    return {
+      ok: false,
+      reason: "ai_unavailable",
+      mode,
+      durationMs: Date.now() - startedAt,
+      error: formatAiFailure(aiError, appConfig.ui.language),
+    };
+  }
 
-    console.log(`[CupiBot] Swipe model: ${appConfig.ollama.swipeModel}`);
-    console.log(`[CupiBot] Chat model: ${appConfig.ollama.chatModel}`);
+  console.log(`[CupiBot] Swipe model: ${appConfig.ai.swipeModel}`);
+  console.log(`[CupiBot] Chat model: ${appConfig.ai.chatModel}`);
 
-    try {
-      await ollamaManager.ensureReady(modelsForMode(mode, appConfig));
-    } catch (error) {
-      const aiError = error instanceof AiConsultationError
-        ? error
-        : new AiConsultationError("AI startup", error);
+  try {
+    await aiRuntime.ensureReady(modelsForMode(mode, appConfig));
+  } catch (error) {
+    const aiError = error instanceof AiConsultationError
+      ? error
+      : new AiConsultationError("AI startup", error);
 
-      return {
-        ok: false,
-        reason: "ai_unavailable",
-        mode,
-        durationMs: Date.now() - startedAt,
-        error: formatAiFailure(aiError),
-      };
-    }
+    return {
+      ok: false,
+      reason: "ai_unavailable",
+      mode,
+      durationMs: Date.now() - startedAt,
+      error: formatAiFailure(aiError, appConfig.ui.language),
+    };
   }
 
   const browserManager = new BrowserManager(appConfig.browser.headless, platform);
@@ -146,7 +145,7 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
     console.log("[CupiBot] log in manually in the browser window if needed");
 
     if (modeUsesAnalysis(mode)) {
-      await ollamaManager!.activate(appConfig.ollama.chatModel);
+      await aiRuntime.activate(appConfig.ai.chatModel);
       const session = createAnalysisSession(page, platform, appConfig);
       wireAbortSignal(signal, [() => session.abort()]);
       registerShutdownHandler(() => session.abort());
@@ -164,14 +163,14 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
     }
 
     if (modeUsesSwipe(mode)) {
-      await ollamaManager!.activate(appConfig.ollama.swipeModel);
+      await aiRuntime.activate(appConfig.ai.swipeModel);
 
       const swipeResult = await runSwipeSession(
         page,
         platform,
         modeUsesChatBreaks(mode),
         appConfig,
-        ollamaManager!,
+        aiRuntime,
         onProgress,
         signal,
       );
@@ -189,10 +188,13 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
     }
 
     if (modeUsesChat(mode) && !modeUsesChatBreaks(mode)) {
-      const chatSession = createChatSession(page, platform, appConfig);
-      wireAbortSignal(signal, [() => chatSession.abort()]);
-
-      const chatResult = await runChatSession(page, platform, appConfig, ollamaManager!);
+      const chatResult = await runChatSession(
+        page,
+        platform,
+        appConfig,
+        aiRuntime,
+        signal,
+      );
 
       return {
         ok: true,
@@ -225,7 +227,7 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
         reason: "ai_unavailable",
         mode,
         durationMs: Date.now() - startedAt,
-        error: formatAiFailure(toAiFailure(error, "session")),
+        error: formatAiFailure(toAiFailure(error, "session"), appConfig.ui.language),
       };
     }
 
@@ -234,17 +236,15 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
       reason: "fatal",
       mode,
       durationMs: Date.now() - startedAt,
-      error: formatAiFailure(error),
+      error: formatAiFailure(error, appConfig.ui.language),
     };
   } finally {
     await browserManager.close();
 
-    if (ollamaManager) {
-      if (keepOllamaAlive) {
-        await ollamaManager.releaseModels();
-      } else {
-        await ollamaManager.shutdown();
-      }
+    if (keepOllamaAlive) {
+      await aiRuntime.releaseModels();
+    } else {
+      await aiRuntime.shutdown();
     }
 
     clearShutdownHandlers();

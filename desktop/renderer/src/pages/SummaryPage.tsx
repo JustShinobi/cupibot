@@ -1,19 +1,21 @@
 import { useSessionResult } from "../context/SessionContext.js";
+import { useI18n } from "../context/I18nContext";
 import { BRAND } from "../constants/branding";
 import { PageShell } from "../components/PageShell";
 
 export function SummaryPage() {
   const { lastResult } = useSessionResult();
+  const { t } = useI18n();
 
   if (!lastResult) {
     return (
-      <PageShell title="Resumen de ejecución" subtitle="Aquí verás el resultado de tu última sesión.">
+      <PageShell title={t.summary.title} subtitle={t.summary.emptySubtitle}>
         <div className="card empty-state">
           <img src={BRAND.main} alt={BRAND.name} />
           <div>
-            <p><strong>Aún no hay una sesión completada.</strong></p>
+            <p><strong>{t.summary.emptyStrong}</strong></p>
             <p style={{ color: "var(--brand-text-muted)", marginBottom: 0 }}>
-              Ejecuta {BRAND.name} desde la pestaña Ejecutar para ver estadísticas aquí.
+              {t.summary.emptyHintPrefix}
             </p>
           </div>
         </div>
@@ -25,60 +27,64 @@ export function SummaryPage() {
 
   return (
     <PageShell
-      title="Resumen de ejecución"
-      subtitle={`Sesión ${lastResult.mode} · ${durationSec}s`}
+      title={t.summary.title}
+      subtitle={t.summary.sessionSubtitle(lastResult.mode, durationSec)}
     >
       <div className={`card result-hero ${lastResult.ok ? "success" : "error"}`}>
         <img src={BRAND.main} alt={BRAND.name} />
         <div>
           <p style={{ marginTop: 0 }}>
-            Estado:{" "}
+            {t.summary.statusLabel}{" "}
             <span className={`badge ${lastResult.ok ? "ok" : "bad"}`}>{lastResult.reason}</span>
           </p>
           <p style={{ color: "var(--brand-text-muted)" }}>
-            {lastResult.ok
-              ? "Sesión completada correctamente. Revisa las métricas abajo."
-              : "La sesión terminó con un problema. Revisa el detalle del error."}
+            {lastResult.ok ? t.summary.okDescription : t.summary.errorDescription}
           </p>
-          {lastResult.error && <p className="error-text">{lastResult.error.message}</p>}
+          {lastResult.error && <p className="error-text" role="alert">{lastResult.error.message}</p>}
         </div>
       </div>
 
       {lastResult.stats && (
         <div className="card">
-          <h3>Swipe stats</h3>
+          <h2>{t.summary.swipeStatsTitle}</h2>
           <div className="stats-grid">
             <div className="stat-box">
               <strong>{lastResult.stats.likes + lastResult.stats.passes}</strong>
-              <span>swipes</span>
+              <span>{t.summary.swipes}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.stats.likes}</strong>
-              <span>likes</span>
+              <span>{t.summary.likes}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.stats.passes}</strong>
-              <span>passes</span>
+              <span>{t.summary.passes}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.stats.matches}</strong>
-              <span>matches</span>
+              <span>{t.summary.matches}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.stats.messagesSent}</strong>
-              <span>mensajes</span>
+              <span>{t.summary.messages}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.stats.filtered}</strong>
-              <span>filtrados</span>
+              <span>{t.summary.filtered}</span>
             </div>
           </div>
-          <h4 style={{ marginTop: 16 }}>Breakdown filtros</h4>
+          <h3 style={{ marginTop: 16 }}>{t.summary.filterBreakdownTitle}</h3>
           <table>
+            <thead>
+              <tr>
+                <th scope="col">{t.summary.filterStageHeader}</th>
+                <th scope="col">{t.summary.filterCountHeader}</th>
+              </tr>
+            </thead>
             <tbody>
               {Object.entries(lastResult.stats.filterBreakdown).map(([key, value]) => (
                 <tr key={key}>
-                  <td>{key}</td>
+                  <td>{t.summary.filterStages[key] ?? key}</td>
                   <td>{value}</td>
                 </tr>
               ))}
@@ -89,15 +95,15 @@ export function SummaryPage() {
 
       {lastResult.chatSummary && (
         <div className="card">
-          <h3>Chat</h3>
+          <h2>{t.summary.chatTitle}</h2>
           <div className="stats-grid">
             <div className="stat-box">
               <strong>{lastResult.chatSummary.cyclesCompleted}</strong>
-              <span>ciclos</span>
+              <span>{t.summary.cycles}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.chatSummary.repliesSent}</strong>
-              <span>replies</span>
+              <span>{t.summary.replies}</span>
             </div>
           </div>
         </div>
@@ -105,20 +111,20 @@ export function SummaryPage() {
 
       {lastResult.analysis && (
         <div className="card">
-          <h3>Análisis</h3>
-          <p>Conversaciones sincronizadas: {lastResult.conversationsSynced ?? 0}</p>
+          <h2>{t.summary.analysisTitle}</h2>
+          <p>{t.summary.syncedConversations} {lastResult.conversationsSynced ?? 0}</p>
           <div className="stats-grid">
             <div className="stat-box">
               <strong>{lastResult.analysis.metrics.totalConversations}</strong>
-              <span>conversaciones</span>
+              <span>{t.summary.conversations}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.analysis.metrics.replyRatePercent}%</strong>
-              <span>reply rate</span>
+              <span>{t.summary.replyRate}</span>
             </div>
             <div className="stat-box">
               <strong>{lastResult.analysis.metrics.instagramCount}</strong>
-              <span>instagrams</span>
+              <span>{t.summary.instagrams}</span>
             </div>
           </div>
           <div className="markdown-body" style={{ marginTop: 16 }}>

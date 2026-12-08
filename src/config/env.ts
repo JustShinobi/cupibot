@@ -1,20 +1,38 @@
 import fs from "node:fs";
 import dotenv from "dotenv";
+import type { UiLanguage } from "../domain/types.js";
 import { resolveDataPath } from "./data-dir.js";
 
 let envLoaded = false;
+const loadedEnvKeys = new Set<string>();
+const initialProcessKeys = new Set<string>(Object.keys(process.env));
 
-export function loadEnv(): void {
-  if (envLoaded) {
+export function loadEnv(forceOverride = false): void {
+  if (envLoaded && !forceOverride) {
     return;
   }
 
   const envPath = resolveDataPath(".env");
+  const candidatePath = fs.existsSync(envPath) ? envPath : ".env";
 
-  if (fs.existsSync(envPath)) {
-    dotenv.config({ path: envPath });
-  } else {
-    dotenv.config();
+  if (forceOverride) {
+    for (const key of loadedEnvKeys) {
+      if (!initialProcessKeys.has(key)) {
+        delete process.env[key];
+      }
+    }
+    loadedEnvKeys.clear();
+  }
+
+  if (fs.existsSync(candidatePath)) {
+    const parsed = dotenv.parse(fs.readFileSync(candidatePath, "utf-8"));
+
+    for (const [key, value] of Object.entries(parsed)) {
+      if (forceOverride || process.env[key] === undefined) {
+        process.env[key] = value;
+        loadedEnvKeys.add(key);
+      }
+    }
   }
 
   envLoaded = true;
@@ -24,7 +42,7 @@ loadEnv();
 
 export function reloadEnv(): void {
   envLoaded = false;
-  loadEnv();
+  loadEnv(true);
 }
 
 export function envBool(key: string, fallback: boolean): boolean {
@@ -75,6 +93,30 @@ export function normalizeOllamaUrl(url: string): string {
   } catch {
     return "http://127.0.0.1:11434";
   }
+}
+
+export function normalizeApiBaseUrl(url: string, fallback: string): string {
+  try {
+    const parsed = new URL(url);
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return fallback;
+    }
+
+    return parsed.toString().replace(/\/$/, "");
+  } catch {
+    return fallback;
+  }
+}
+
+export function resolveUiLanguage(rawValue?: string): UiLanguage {
+  const raw = (rawValue ?? envString("UI_LANGUAGE", "pt-BR")).trim().toLowerCase();
+
+  if (raw === "es" || raw.startsWith("es-") || raw === "espanol" || raw === "español") {
+    return "es";
+  }
+
+  return "pt-BR";
 }
 
 export function envOneOf<T extends string>(

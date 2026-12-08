@@ -4,7 +4,7 @@ import { reloadEnv } from "../config/env.js";
 import { BrowserManager } from "../infrastructure/browser/browser-manager.js";
 import {
   BootstrapError,
-  runDependencyBootstrap,
+  runBrowserBootstrap,
 } from "../infrastructure/bootstrap/dependency-bootstrap.js";
 import { setLogSink } from "../infrastructure/logging/logger.js";
 import type { BootstrapProgress } from "../infrastructure/bootstrap/bootstrap-progress.js";
@@ -66,7 +66,7 @@ export async function runBrowserLogin(
 
   try {
     if (!skipBootstrap) {
-      await runDependencyBootstrap(onBootstrapProgress);
+      await runBrowserBootstrap(onBootstrapProgress);
     }
   } catch (error) {
     const message = error instanceof BootstrapError

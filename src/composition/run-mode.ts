@@ -8,8 +8,9 @@ import {
 } from "../config/app-config.js";
 import { loadAiConfig, resolveAiLanguage } from "../config/ai-config.js";
 import { DelayCalculator } from "../domain/delay-calculator.js";
-import type { OllamaManagerPort, Platform } from "../domain/types.js";
+import type { AiRuntimeManagerPort, Platform } from "../domain/types.js";
 import { ProfileClassifier } from "../infrastructure/ai/profile-classifier.js";
+import { createAiClient } from "../infrastructure/ai/providers/provider-factory.js";
 import { isAiConsultationError } from "../infrastructure/ai/ai-error.js";
 import { registerShutdownHandler } from "../application/shutdown-coordinator.js";
 import { createChatSession } from "./create-sessions.js";
@@ -22,7 +23,7 @@ export async function runSwipeSession(
   platform: Platform,
   withChatBreaks: boolean,
   appConfig: ResolvedAppConfig,
-  ollamaManager: OllamaManagerPort,
+  aiRuntime: AiRuntimeManagerPort,
   onProgress?: (progress: SwipeProgress) => void,
   signal?: AbortSignal,
 ): Promise<{ reason: CupiBotExitReason; stats: SessionStatsWithBreakdown }> {
@@ -39,7 +40,7 @@ export async function runSwipeSession(
     statsTracker.setProgressCallback(onProgress);
   }
 
-  await ollamaManager.activate(appConfig.ollama.swipeModel);
+  await aiRuntime.activate(appConfig.ai.swipeModel);
 
   const onSwipeScreen = await swipePage.isOnSwipeScreen();
 
@@ -61,14 +62,15 @@ export async function runSwipeSession(
     sessionConfig.restBreakMaxMs,
   );
 
+  const aiClient = createAiClient(appConfig);
   const classifier = new ProfileClassifier(
-    appConfig.ollama.url,
-    appConfig.ollama.swipeModel,
+    aiClient,
+    appConfig.ai.swipeModel,
     aiConfig,
   );
 
   console.log(
-    `[CupiBot] AI language: ${resolveAiLanguage()} | filters: gender=${aiConfig.genderFilter.enabled ? "on" : "off"} | ` +
+    `[CupiBot] AI provider: ${appConfig.ai.provider} | AI language: ${resolveAiLanguage()} | filters: gender=${aiConfig.genderFilter.enabled ? "on" : "off"} | ` +
       `beauty=${aiConfig.beautyFilter.enabled ? "on" : "off"} ` +
       `(min score: ${aiConfig.beautyFilter.minScore})`,
   );
@@ -86,10 +88,10 @@ export async function runSwipeSession(
   );
 
   const onChatBreakStart = withChatBreaks
-    ? () => ollamaManager.activate(appConfig.ollama.chatModel)
+    ? () => aiRuntime.activate(appConfig.ai.chatModel)
     : null;
   const onChatBreakEnd = withChatBreaks
-    ? () => ollamaManager.activate(appConfig.ollama.swipeModel)
+    ? () => aiRuntime.activate(appConfig.ai.swipeModel)
     : null;
 
   const session = new SwipeSession(
@@ -143,11 +145,14 @@ export async function runChatSession(
   page: Page,
   platform: Platform,
   appConfig: ResolvedAppConfig,
-  ollamaManager: OllamaManagerPort,
+  aiRuntime: AiRuntimeManagerPort,
+  signal?: AbortSignal,
 ): Promise<{ reason: CupiBotExitReason; chatSummary: { cyclesCompleted: number; repliesSent: number } }> {
-  await ollamaManager.activate(appConfig.ollama.chatModel);
+  await aiRuntime.activate(appConfig.ai.chatModel);
 
   const session = createChatSession(page, platform, appConfig);
+
+  wireAbortSignal(signal, [() => session.abort()]);
 
   registerShutdownHandler(() => {
     session.abort();

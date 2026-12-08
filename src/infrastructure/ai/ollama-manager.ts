@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { modelIsInstalled, parseOllamaHost } from "./ollama-model-utils.js";
 import { locateOllamaBinary } from "../bootstrap/ollama-binary-locator.js";
-import type { OllamaManagerPort } from "../../domain/types.js";
+import type { AiRuntimeManagerPort } from "../../domain/types.js";
 
 const HEALTH_POLL_MS = 500;
 const STARTUP_TIMEOUT_MS = 60_000;
@@ -15,7 +15,9 @@ interface GenerateResponse {
   response: string;
 }
 
-export class OllamaManager implements OllamaManagerPort {
+export class OllamaManager implements AiRuntimeManagerPort {
+  readonly provider = "ollama" as const;
+  readonly requiresLocalBootstrap = true;
   private process: ChildProcess | null = null;
   private startedByUs = false;
   private activeModel: string | null = null;

@@ -1,5 +1,9 @@
 export type { AppMode } from "../../src/config/app-config.js";
 export type {
+  AiProviderId,
+  UiLanguage,
+} from "../../src/domain/types.js";
+export type {
   CupiBotExitReason,
   RunCupiBotResult,
 } from "../../src/cupibot-runner.js";

@@ -1,31 +1,58 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
-import { loadAiConfig } from "../../../src/config/ai-config.js";
+import { loadAiConfig, resolveAiLanguage } from "../../../src/config/ai-config.js";
 import { loadAnalysisConfig } from "../../../src/config/analysis-config.js";
 import { loadAppConfig, buildSessionConfig } from "../../../src/config/app-config.js";
 import { setDataDir } from "../../../src/config/data-dir.js";
-import { reloadEnv } from "../../../src/config/env.js";
+import { reloadEnv, resolveUiLanguage } from "../../../src/config/env.js";
+import {
+  mergeMissingEnvEntries,
+  parseEnvContent,
+  serializeEnvEntries,
+  upsertEnvEntry,
+} from "../../../src/config/env-file.js";
+import type { UiLanguage } from "../../../src/domain/types.js";
 import type { ConfigJsonFile, EnvVariable } from "../../shared/ipc.js";
 import { assertAllowedRelativePath } from "../../shared/path-safety.js";
 import { ensureDataDir, getCupiBotDataDir, resolveDataFile } from "../data-path.js";
 
-const JSON_CONFIGS: ConfigJsonFile[] = [
-  { relativePath: "config/ai/beauty-filter.json", label: "Beauty filter" },
-  { relativePath: "config/ai/gender-filter.json", label: "Gender filter" },
-  { relativePath: "config/ai/excluded-names.json", label: "Excluded names" },
-  { relativePath: "config/ai/espanol/chat.json", label: "Chat persona" },
-  { relativePath: "config/ai/espanol/openers.json", label: "Openers" },
-  { relativePath: "config/ai/espanol/personal-context.json", label: "Personal context" },
-  { relativePath: "config/ai/espanol/analysis.json", label: "Analysis prompt" },
-];
+const SAFE_LANG_DIR_RE = /^[a-z0-9_-]+$/i;
 
-const ALLOWED_JSON_PATHS = JSON_CONFIGS.map((config) => config.relativePath);
+function buildJsonConfigs(aiLanguage: string, uiLanguage: UiLanguage): ConfigJsonFile[] {
+  const safeLang = SAFE_LANG_DIR_RE.test(aiLanguage) ? aiLanguage : "espanol";
+  const isEs = uiLanguage === "es";
 
-function resolveAllowedJsonPath(relativePath: string): string {
-  const allowedPath = assertAllowedRelativePath(ALLOWED_JSON_PATHS, relativePath);
-
-  return resolveDataFile(allowedPath);
+  return [
+    {
+      relativePath: "config/ai/beauty-filter.json",
+      label: isEs ? "Filtro de belleza" : "Filtro de beleza",
+    },
+    {
+      relativePath: "config/ai/gender-filter.json",
+      label: isEs ? "Filtro de género" : "Filtro de gênero",
+    },
+    {
+      relativePath: "config/ai/excluded-names.json",
+      label: isEs ? "Nombres excluidos" : "Nomes excluídos",
+    },
+    {
+      relativePath: `config/ai/${safeLang}/chat.json`,
+      label: isEs ? "Persona de chat" : "Persona de chat",
+    },
+    {
+      relativePath: `config/ai/${safeLang}/openers.json`,
+      label: "Openers",
+    },
+    {
+      relativePath: `config/ai/${safeLang}/personal-context.json`,
+      label: isEs ? "Contexto personal" : "Contexto pessoal",
+    },
+    {
+      relativePath: `config/ai/${safeLang}/analysis.json`,
+      label: isEs ? "Prompt de análisis" : "Prompt de análise",
+    },
+  ];
 }
 
 function applyDataDir(): void {
@@ -33,53 +60,8 @@ function applyDataDir(): void {
   reloadEnv();
 }
 
-function parseEnvFile(content: string): EnvVariable[] {
-  const variables: EnvVariable[] = [];
-  let pendingComment: string | undefined;
-
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-
-    if (!trimmed) {
-      pendingComment = undefined;
-      continue;
-    }
-
-    if (trimmed.startsWith("#")) {
-      pendingComment = trimmed.replace(/^#\s?/, "");
-      continue;
-    }
-
-    const eqIndex = trimmed.indexOf("=");
-
-    if (eqIndex === -1) {
-      continue;
-    }
-
-    variables.push({
-      key: trimmed.slice(0, eqIndex).trim(),
-      value: trimmed.slice(eqIndex + 1).trim(),
-      comment: pendingComment,
-    });
-    pendingComment = undefined;
-  }
-
-  return variables;
-}
-
-function serializeEnvFile(variables: EnvVariable[]): string {
-  const lines: string[] = [];
-
-  for (const variable of variables) {
-    if (variable.comment) {
-      lines.push(`# ${variable.comment}`);
-    }
-
-    lines.push(`${variable.key}=${variable.value}`);
-    lines.push("");
-  }
-
-  return lines.join("\n");
+function writePrivateEnvFile(filePath: string, content: string): void {
+  fs.writeFileSync(filePath, content, { encoding: "utf-8", mode: 0o600 });
 }
 
 function copyExampleIfMissing(examplePath: string, targetPath: string): void {
@@ -90,18 +72,44 @@ function copyExampleIfMissing(examplePath: string, targetPath: string): void {
 }
 
 export class ConfigService {
+  private currentAllowedPaths(): string[] {
+    const configs = buildJsonConfigs(resolveAiLanguage(), resolveUiLanguage());
+    const fallbackEs = buildJsonConfigs("espanol", "es");
+
+    return [...new Set([...configs, ...fallbackEs].map((c) => c.relativePath))];
+  }
+
+  private resolveAllowedJsonPath(relativePath: string): string {
+    const allowedPath = assertAllowedRelativePath(this.currentAllowedPaths(), relativePath);
+
+    return resolveDataFile(allowedPath);
+  }
+
   init(): void {
     const dataDir = ensureDataDir();
     applyDataDir();
 
     const repoRoot = appRoot();
+    const envExamplePath = path.join(repoRoot, ".env.example");
+    const envTargetPath = resolveDataFile(".env");
 
-    copyExampleIfMissing(
-      path.join(repoRoot, ".env.example"),
-      resolveDataFile(".env"),
-    );
+    if (!fs.existsSync(envTargetPath) && fs.existsSync(envExamplePath)) {
+      writePrivateEnvFile(envTargetPath, fs.readFileSync(envExamplePath, "utf-8"));
+    } else if (fs.existsSync(envTargetPath) && fs.existsSync(envExamplePath)) {
+      const merged = mergeMissingEnvEntries(
+        fs.readFileSync(envTargetPath, "utf-8"),
+        fs.readFileSync(envExamplePath, "utf-8"),
+      );
 
-    for (const config of JSON_CONFIGS) {
+      if (merged.changed) {
+        writePrivateEnvFile(envTargetPath, merged.merged);
+      }
+    }
+
+    setDataDir(dataDir);
+    reloadEnv();
+
+    for (const config of this.listJsonConfigs()) {
       const examplePath = path.join(repoRoot, config.relativePath.replace(".json", ".example.json"));
       const targetPath = resolveDataFile(config.relativePath);
 
@@ -125,21 +133,43 @@ export class ConfigService {
       return [];
     }
 
-    return parseEnvFile(fs.readFileSync(envPath, "utf-8"));
+    return parseEnvContent(fs.readFileSync(envPath, "utf-8"));
   }
 
   writeEnv(variables: EnvVariable[]): void {
     applyDataDir();
-    fs.writeFileSync(resolveDataFile(".env"), serializeEnvFile(variables), "utf-8");
+    writePrivateEnvFile(resolveDataFile(".env"), serializeEnvEntries(variables));
     reloadEnv();
   }
 
+  getUiLanguage(): UiLanguage {
+    applyDataDir();
+
+    return resolveUiLanguage();
+  }
+
+  setUiLanguage(language: UiLanguage): void {
+    const safeLanguage: UiLanguage = language === "es" ? "es" : "pt-BR";
+    const entries = this.readEnv();
+    const updated = upsertEnvEntry(
+      entries,
+      "UI_LANGUAGE",
+      safeLanguage,
+      "Idioma da interface e mensagens do sistema: pt-BR (padrão) | es",
+    );
+
+    this.writeEnv(updated);
+  }
+
   listJsonConfigs(): ConfigJsonFile[] {
-    return JSON_CONFIGS;
+    applyDataDir();
+
+    return buildJsonConfigs(resolveAiLanguage(), resolveUiLanguage());
   }
 
   readJson(relativePath: string): string {
-    const filePath = resolveAllowedJsonPath(relativePath);
+    applyDataDir();
+    const filePath = this.resolveAllowedJsonPath(relativePath);
 
     if (!fs.existsSync(filePath)) {
       throw new Error(`config not found: ${relativePath}`);
@@ -149,8 +179,9 @@ export class ConfigService {
   }
 
   writeJson(relativePath: string, content: string): void {
+    applyDataDir();
     JSON.parse(content);
-    const filePath = resolveAllowedJsonPath(relativePath);
+    const filePath = this.resolveAllowedJsonPath(relativePath);
 
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, `${JSON.stringify(JSON.parse(content), null, 2)}\n`, "utf-8");
@@ -160,17 +191,26 @@ export class ConfigService {
   validate(): { ok: boolean; errors: string[] } {
     applyDataDir();
     const errors: string[] = [];
+    const uiLang = resolveUiLanguage();
 
     try {
       const appConfig = loadAppConfig();
       loadAiConfig();
       loadAnalysisConfig();
       buildSessionConfig(appConfig, "tinder", 6);
+
+      if (appConfig.ai.provider === "gemini" && !appConfig.gemini.apiKey) {
+        errors.push(
+          uiLang === "es"
+            ? "GEMINI_API_KEY es obligatoria cuando AI_PROVIDER=gemini"
+            : "GEMINI_API_KEY é obrigatória quando AI_PROVIDER=gemini",
+        );
+      }
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     }
 
-    for (const config of JSON_CONFIGS) {
+    for (const config of this.listJsonConfigs()) {
       const filePath = resolveDataFile(config.relativePath);
 
       if (!fs.existsSync(filePath)) {

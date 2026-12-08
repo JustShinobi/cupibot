@@ -1,3 +1,6 @@
+import type { UiLanguage } from "../../domain/types.js";
+import { resolveUiLanguage } from "../../config/env.js";
+
 export class AiConsultationError extends Error {
   constructor(
     public readonly context: string,
@@ -9,9 +12,22 @@ export class AiConsultationError extends Error {
   }
 }
 
+export class AiContentBlockedError extends AiConsultationError {
+  constructor(context: string, reason: string) {
+    super(context, `content blocked by safety filter (${reason})`);
+    this.name = "AiContentBlockedError";
+  }
+}
+
 export function isAiConsultationError(error: unknown): error is AiConsultationError {
   return error instanceof AiConsultationError
-    || (error instanceof Error && error.name === "AiConsultationError");
+    || (error instanceof Error
+      && (error.name === "AiConsultationError" || error.name === "AiContentBlockedError"));
+}
+
+export function isAiContentBlockedError(error: unknown): error is AiContentBlockedError {
+  return error instanceof AiContentBlockedError
+    || (error instanceof Error && error.name === "AiContentBlockedError");
 }
 
 export function isOllamaConnectionError(error: unknown): boolean {
@@ -24,7 +40,7 @@ export function isOllamaConnectionError(error: unknown): boolean {
     ? error.cause.message.toLowerCase()
     : String(error.cause ?? "").toLowerCase();
 
-  return message === "fetch failed"
+  return message.includes("fetch failed")
     || message.includes("econnrefused")
     || message.includes("enotfound")
     || message.includes("network")
@@ -40,15 +56,18 @@ export function toAiFailure(error: unknown, context: string): AiConsultationErro
   return new AiConsultationError(context, error);
 }
 
-export function formatAiFailure(error: unknown): {
+export function formatAiFailure(
+  error: unknown,
+  language: UiLanguage = resolveUiLanguage(),
+): {
   code: string;
   message: string;
   context?: string;
 } {
   if (isAiConsultationError(error)) {
     return {
-      code: "AiConsultationError",
-      message: humanizeAiMessage(error.message, error.context),
+      code: error.name,
+      message: humanizeAiMessage(error.message, error.context, language),
       context: error.context,
     };
   }
@@ -56,7 +75,7 @@ export function formatAiFailure(error: unknown): {
   if (error instanceof Error) {
     return {
       code: "Error",
-      message: humanizeAiMessage(error.message),
+      message: humanizeAiMessage(error.message, undefined, language),
     };
   }
 
@@ -66,14 +85,39 @@ export function formatAiFailure(error: unknown): {
   };
 }
 
-function humanizeAiMessage(message: string, context?: string): string {
+function humanizeAiMessage(
+  message: string,
+  context?: string,
+  language: UiLanguage = "pt-BR",
+): string {
+  const lower = message.toLowerCase();
+  const step = context ? ` (${context})` : "";
+
+  if (lower.includes("gemini_api_key") || lower.includes("gemini responded with status 401") || lower.includes("gemini responded with status 403")) {
+    return language === "es"
+      ? `clave GEMINI_API_KEY ausente o inválida${step} - configúrala en Variables .env`
+      : `chave GEMINI_API_KEY ausente ou inválida${step} - configure-a em Variáveis .env`;
+  }
+
+  if (lower.includes("gemini responded with status 429")) {
+    return language === "es"
+      ? `límite de cuota de Gemini alcanzado (HTTP 429)${step} - revisa tu plan o aumenta MIN_DELAY_MS`
+      : `limite de cota do Gemini atingido (HTTP 429)${step} - verifique seu plano ou aumente MIN_DELAY_MS`;
+  }
+
   if (!isOllamaConnectionError(new Error(message))) {
     return message;
   }
 
-  const step = context ? ` (${context})` : "";
+  if (lower.includes("gemini")) {
+    return language === "es"
+      ? `no se pudo conectar con la API de Gemini${step} - verifica tu conexión a internet o GEMINI_BASE_URL`
+      : `não foi possível conectar à API do Gemini${step} - verifique sua conexão com a internet ou GEMINI_BASE_URL`;
+  }
 
-  return `no se pudo conectar con Ollama${step} - verifica que el servidor esté corriendo en OLLAMA_URL`;
+  return language === "es"
+    ? `no se pudo conectar con Ollama${step} - verifica que el servidor esté corriendo en OLLAMA_URL`
+    : `não foi possível conectar ao Ollama${step} - verifique se o servidor está rodando em OLLAMA_URL`;
 }
 
 export function logAiFailure(error: unknown): void {

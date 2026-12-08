@@ -1,107 +1,105 @@
 # CupiBot
 
 [![CI](https://github.com/KevinAndrey96/cupibot/actions/workflows/ci.yml/badge.svg)](https://github.com/KevinAndrey96/cupibot/actions/workflows/ci.yml)
-[![Licencia: AGPL v3](https://img.shields.io/badge/Licencia-AGPL%20v3-blue.svg)](LICENSE)
+[![Licença: AGPL v3](https://img.shields.io/badge/Licen%C3%A7a-AGPL%20v3-blue.svg)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vitest](https://img.shields.io/badge/Tests-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
 
 <p align="center">
-  <img src="desktop/renderer/public/branding/banner1.png" alt="CupiBot - Tu match inteligente" width="720" />
+  <strong>Idioma:</strong> Português (BR) | <a href="README.es.md">Español</a>
 </p>
 
 <p align="center">
-  <strong>Automatización inteligente para Tinder y Bumble con IA local.</strong><br />
-  Filtra perfiles con visión artificial, responde conversaciones y genera informes - todo desde tu computadora, sin enviar datos a la nube.
+  <img src="desktop/renderer/public/branding/banner1.png" alt="CupiBot - Seu match inteligente" width="720" />
 </p>
 
 <p align="center">
-  Si CupiBot te resulta útil, <a href="https://github.com/KevinAndrey96/cupibot">deja una estrella en GitHub</a> - no cuesta nada y ayuda a que más gente lo descubra.
+  <strong>Automação inteligente para Tinder e Bumble com IA local (Ollama) ou API externa (Google Gemini).</strong><br />
+  Filtra perfis com visão computacional, responde conversas e gera relatórios estratégicos direto do seu computador.
+</p>
+
+<p align="center">
+  Se o CupiBot for útil para você, <a href="https://github.com/KevinAndrey96/cupibot">deixe uma estrela no GitHub</a> - não custa nada e ajuda mais pessoas a conhecerem o projeto.
 </p>
 
 ---
 
-## ¿Qué es CupiBot?
+## O que é o CupiBot?
 
-CupiBot es una aplicación de escritorio que te ayuda a:
+O CupiBot é um aplicativo desktop (com interface em **Português BR** por padrão e suporte a **Espanhol**) que ajuda você a:
 
-- **Swipear con criterio** - la IA analiza fotos y perfil antes de dar like o pass.
-- **Chatear por ti** - responde matches con un tono personalizado según tus prompts.
-- **Combinar ambos** - swipes con pausas automáticas para atender conversaciones.
-- **Analizar tu historial** - sincroniza chats y genera un informe con recomendaciones.
+- **Fazer swipes com critério** - a IA analisa fotos e bio antes de decidir entre like ou pass.
+- **Conversar por você** - responde matches com tom casual e personalizado conforme seus prompts.
+- **Combinar ambos** - sessões de swipe com pausas automáticas para responder conversas ativas.
+- **Analisar seu histórico** - sincroniza conversas e gera um relatório com métricas e recomendações práticas.
 
-Todo corre en local: **Ollama** para los modelos de IA y **Chromium** para el navegador. La primera vez CupiBot los instala y configura por ti.
+Você escolhe como executar a IA:
+- **Local com Ollama (padrão offline)** - roda 100% na sua máquina, sem enviar fotos ou conversas para a nuvem. O CupiBot instala e gerencia o Ollama automaticamente.
+- **API externa com Google Gemini** - usa modelos multimodais como `gemini-2.5-flash` na nuvem, sem precisar baixar gigabytes de modelos locais nem exigir GPU dedicada.
 
 ---
 
-## Vista previa
+## Prévia da interface
 
-### Ejecutar una sesión
+### Executar uma sessão
 
-Elige un modo, revisa que Chromium y Ollama estén listos, y pulsa **Iniciar**. Los logs aparecen en tiempo real mientras corre la sesión.
+Escolha um modo, confira o status do navegador e do provedor de IA (Ollama ou Gemini), e clique em **Executar**. Os logs e o progresso aparecem em tempo real.
 
 <p align="center">
-  <img src="desktop/renderer/public/branding/screenshot1.png" alt="Pantalla Ejecutar - modos y estado del sistema" width="800" />
+  <img src="desktop/renderer/public/branding/screenshot1.png" alt="Tela Executar - modos e status do sistema" width="800" />
 </p>
 
-### Resumen al terminar
+### Resumo ao finalizar
 
-Al finalizar (o detener) una sesión, ves métricas claras: swipes, likes, passes, matches, mensajes enviados y desglose de filtros aplicados.
+Ao concluir (ou parar) uma sessão, você visualiza métricas claras: swipes, likes, passes, matches, mensagens enviadas e detalhamento de cada filtro aplicado.
 
 <p align="center">
-  <img src="desktop/renderer/public/branding/screenshot2.png" alt="Pantalla Resumen - estadísticas de la sesión" width="800" />
+  <img src="desktop/renderer/public/branding/screenshot2.png" alt="Tela Resumo - estatísticas da sessão" width="800" />
 </p>
 
 ### Setup inicial
 
-Desde **Setup** preparas todo en un solo lugar: copiar configs de ejemplo, instalar dependencias y verificar que el entorno esté listo.
+Na aba **Setup** você prepara tudo em um só lugar: copiar configurações de exemplo, instalar dependências e verificar o ambiente.
 
 <p align="center">
-  <img src="desktop/renderer/public/branding/screenshot3.png" alt="Pantalla Setup - configuración inicial" width="800" />
+  <img src="desktop/renderer/public/branding/screenshot3.png" alt="Tela Setup - configuração inicial" width="800" />
 </p>
 
 ---
 
-## Descargar e instalar
+## Baixar e instalar
 
 ### Requisitos
 
-- **macOS** o **Windows** (la app de escritorio es la forma recomendada de usar CupiBot)
-- Cuenta activa en **Tinder** y/o **Bumble**
-- Conexión a internet la primera vez (para descargar modelos y Chromium)
+- **macOS** ou **Windows** (o app desktop é a forma recomendada de usar o CupiBot; também roda via código-fonte no Linux)
+- Conta ativa no **Tinder** e/ou **Bumble**
+- Conexão com a internet (na primeira execução para baixar o Chromium e, se usar Gemini, durante as sessões)
 
-No necesitas instalar Ollama manualmente: CupiBot lo gestiona automáticamente.
+### Opção A - Instalador (recomendado)
 
-### Opción A - Instalador (recomendado)
-
-1. Ve a [**Releases**](https://github.com/KevinAndrey96/cupibot/releases) del repositorio.
-2. Descarga el instalador de la última versión para **macOS** (`.dmg`) o **Windows** (`.exe`).
-3. Instala y abre CupiBot.
+1. Acesse a página de [**Releases**](https://github.com/KevinAndrey96/cupibot/releases) do repositório.
+2. Baixe o instalador da versão mais recente para **macOS** (`.dmg`) ou **Windows** (`.exe`).
+3. Instale e abra o CupiBot.
 
 #### macOS: "CupiBot is damaged and can't be opened"
 
-Eso **no significa que el archivo esté corrupto**. macOS bloquea apps descargadas de internet que aún no tienen certificado de Apple Developer. Prueba en este orden:
+Isso **não significa que o arquivo está corrompido**. O macOS bloqueia apps baixados da internet que ainda não possuem certificado pago de Apple Developer. Tente nesta ordem:
 
-**Opción 1: clic derecho**
-1. Arrastra CupiBot a Aplicaciones desde el `.dmg`.
-2. Clic derecho en **CupiBot** → **Abrir** → **Abrir** (no uses doble clic la primera vez).
+**Opção 1: clique com o botão direito**
+1. Arraste o CupiBot para Aplicativos a partir do `.dmg`.
+2. Clique com o botão direito em **CupiBot** -> **Abrir** -> **Abrir** (não use duplo clique na primeira vez).
 
-**Opción 2: terminal** (quita la cuarentena de macOS)
+**Opção 2: terminal** (remove a quarentena do macOS)
 
 ```bash
 xattr -cr /Applications/CupiBot.app
 ```
 
-Si aún no lo moviste a Aplicaciones, usa la ruta donde esté el `.app` (por ejemplo en el volumen del `.dmg`).
+> Também é possível baixar builds recentes na aba [**Actions**](https://github.com/KevinAndrey96/cupibot/actions) (artefatos `cupibot-mac` / `cupibot-win`), mas Releases é o caminho mais prático.
 
-> En el futuro, con certificado de Apple Developer, este paso no hará falta. Por ahora es normal en apps open source distribuidas por GitHub.
-
-> También puedes descargar builds recientes desde la pestaña [**Actions**](https://github.com/KevinAndrey96/cupibot/actions) (artefactos `cupibot-mac` / `cupibot-win`), pero Releases es la forma más cómoda para usuarios finales.
-
-### Opción B - Desde el código fuente
-
-Si prefieres ejecutarlo en desarrollo o contribuir al proyecto:
+### Opção B - A partir do código-fonte
 
 ```bash
 git clone https://github.com/KevinAndrey96/cupibot.git
@@ -110,194 +108,111 @@ npm run install:local
 npm run desktop:dev
 ```
 
-`install:local` instala dependencias de Node, prepara Chromium para Playwright y crea tus archivos de configuración locales a partir de los ejemplos.
+`install:local` instala as dependências Node, prepara o Chromium do Playwright e cria seus arquivos de configuração locais a partir dos exemplos.
 
 ---
 
-## Primeros pasos
+## Primeiros passos
 
-Sigue este orden la primera vez que abras CupiBot:
+Siga esta ordem na primeira vez que abrir o CupiBot:
 
-### 1. Setup
+### 1. Escolher o Provedor de IA (Ollama Local ou Google Gemini)
 
-En la pestaña **Setup**:
+Vá até a aba **Variáveis .env**:
 
-1. **Copiar configs ejemplo** - genera tus archivos `.json` de gustos y prompts (solo si aún no existen; no sobrescribe lo que ya personalizaste).
-2. **Instalar dependencias** - asegura que Ollama y el resto del entorno estén listos.
-3. **Verificar** - confirma que Chromium y Ollama respondan correctamente.
+- **Para usar Google Gemini (API externa, sem baixar modelos locais)**:
+  1. Selecione **Google Gemini (API Externa)** (`AI_PROVIDER=gemini`).
+  2. Gere uma chave gratuita ou paga no [Google AI Studio](https://aistudio.google.com/apikey) e cole em `GEMINI_API_KEY`.
+  3. Mantenha `GEMINI_SWIPE_MODEL=gemini-2.5-flash` e `GEMINI_CHAT_MODEL=gemini-2.5-flash` (ou ajuste para o modelo Gemini desejado) e clique em **Salvar alterações**.
+- **Para usar Ollama Local (100% offline)**:
+  1. Mantenha **Ollama (Local)** (`AI_PROVIDER=ollama`).
+  2. Na aba **Setup**, clique em **Instalar dependências** para garantir que o Chromium e o Ollama estejam prontos.
 
-Verás el directorio de datos de la app en esa misma pantalla. Ahí viven tu `.env`, configs, conversaciones y sesión del navegador.
+### 2. Fazer login no Tinder / Bumble
 
-### 2. Iniciar sesión en Tinder / Bumble
+1. Na aba **Executar**, selecione **Tinder** ou **Bumble** no cartão de login e clique em **Fazer login**.
+2. Quando o Chromium abrir, faça login manualmente na sua conta.
+3. Clique em **Concluir** no aplicativo. Sua sessão ficará salva localmente para as próximas execuções.
 
-1. Ve a **Variables .env** y deja `HEADLESS=false` para ver el navegador (recomendado al principio).
-2. En **Ejecutar**, elige un modo de swipe o chat e inicia la sesión.
-3. Cuando se abra Chromium, **inicia sesión manualmente** en Tinder o Bumble.
-4. La sesión queda guardada para los siguientes arranques - no tendrás que loguearte cada vez.
+### 3. Personalizar seus gostos e prompts
 
-### 3. Personaliza tus gustos
+Antes de iniciar sessões longas, revise a aba **Gostos / prompts** (arquivos locais em `config/ai/`):
 
-Antes de una sesión larga de swipes, revisa **Gustos / prompts** o edita los archivos en `config/ai/`:
+| Arquivo | Função |
+|---------|--------|
+| `beauty-filter.json` | Preferências visuais para nota das fotos |
+| `gender-filter.json` | Filtros de gênero e tipo físico |
+| `excluded-names.json` | Lista de nomes descartados automaticamente |
+| `{AI_LANGUAGE}/chat.json` | Persona, tom, Instagram e regras de conversa |
+| `{AI_LANGUAGE}/openers.json` | Mensagens iniciais enviadas ao dar match |
+| `{AI_LANGUAGE}/personal-context.json` | Respostas sobre você (idade, cidade, trabalho, hobbies) |
+| `{AI_LANGUAGE}/analysis.json` | Prompt usado na geração do relatório de análise |
 
-| Archivo | Para qué sirve |
-|---------|----------------|
-| `beauty-filter.json` | Tus preferencias visuales (scoring de fotos) |
-| `gender-filter.json` | Filtros de género y tipo de cuerpo |
-| `excluded-names.json` | Nombres a rechazar automáticamente |
-| `espanol/chat.json` | Persona, tono, Instagram y reglas de conversación |
-| `espanol/openers.json` | Mensajes de apertura al hacer match |
-| `espanol/personal-context.json` | Respuestas sobre ti (edad, ciudad, trabajo, hobbies…) |
-| `espanol/analysis.json` | Prompt del informe de análisis |
-
-Los archivos `.json` reales **no se suben al repositorio** - son privados y solo existen en tu máquina. En el repo hay plantillas `.example.json`.
-
----
-
-## Modos de ejecución
-
-| Modo | Qué hace | Cuándo usarlo |
-|------|----------|---------------|
-| **Swipe Tinder** | Swipes con filtro de IA en Tinder | Sesiones de like/pass automatizadas |
-| **Chat Tinder** | Responde conversaciones existentes | Cuando ya tienes matches y quieres mantener chats activos |
-| **Swipe Bumble** | Swipes con filtro de IA en Bumble | Igual que Tinder, en Bumble |
-| **Swipe + Chat** | Swipes con pausas periódicas para chatear | Combinar prospección y conversación en una sola sesión |
-| **Análisis** | Sincroniza chats y genera informe con IA | Revisar patrones, mejorar prompts o ver el estado de tus conversaciones |
-
-### Swipe + Chat
-
-En este modo, cada cierto número de swipes (configurable en `.env` con `CHAT_BREAK_INTERVAL`) CupiBot pausa el swipe para revisar y responder conversaciones, y luego retoma.
-
-### Análisis
-
-Exporta el historial de conversaciones y genera un informe basado en tus prompts de análisis. Útil para afinar tu estrategia sin revisar chat por chat.
+Os arquivos `.json` reais e o `.env` **não são enviados ao Git** - permanecem privados apenas na sua máquina.
 
 ---
 
-## Configuración
+## Modos de execução
 
-Puedes editar todo desde la app o directamente en archivos. La app valida los cambios antes de guardar.
-
-### Variables de entorno (`.env`)
-
-Accesibles en **Variables .env**. Las más importantes para empezar:
-
-| Variable | Descripción | Valor por defecto |
-|----------|-------------|-------------------|
-| `HEADLESS` | `false` = ves el navegador (útil para login) | `false` |
-| `SWIPE_MODEL` | Modelo de visión para filtrar perfiles | `llava:7b` |
-| `CHAT_MODEL` | Modelo de texto para conversación | `qwen2.5:7b` |
-| `BEAUTY_MIN_SCORE` | Score mínimo (1–10) para dar like | `8` |
-| `CHAT_DRY_RUN` | `true` = genera mensajes sin enviarlos (pruebas) | `false` |
-| `SEND_OPENER_ON_MATCH_TINDER` | Enviar opener automático al hacer match | `true` |
-
-El archivo `.env.example` documenta todas las variables: tiempos entre swipes, tamaño de lotes, pausas de descanso, timeouts de análisis, etc.
-
-### Modelos de IA
-
-Ollama descarga los modelos automáticamente la primera vez que los necesitas. No hace falta ejecutar `ollama pull` manualmente.
-
-- **Swipe** - modelo de visión (`llava:7b` recomendado).
-- **Chat** - modelo de texto (`qwen2.5:7b` recomendado; alternativa: `llama3.1:8b`).
-
-### Datos generados al usar CupiBot
-
-Estos archivos se crean mientras usas la app y **permanecen en tu equipo**:
-
-| Ubicación | Contenido |
-|-----------|-----------|
-| `context/historical.json` | Historial de conversaciones |
-| `context/instagrams.json` | Instagrams recolectados |
-| `context/unmatches.json` | Registro de unmatches |
-| `context/runtime-context.json` | Preguntas nuevas respondidas en runtime |
-| `user-data/` | Sesión del navegador (cookies, login) |
-
-Consúltalos desde la pestaña **Datos** en la app.
+| Modo | O que faz | Quando usar |
+|------|-----------|-------------|
+| **Swipe Tinder** | Swipes com filtro visual de IA no Tinder | Sessões automatizadas de like/pass |
+| **Chat Tinder** | Responde conversas existentes | Manter conversas ativas com seus matches |
+| **Swipe Bumble** | Swipes com filtro visual de IA no Bumble | Mesma lógica do Tinder aplicada ao Bumble |
+| **Swipe + Chat** | Swipes com pausas periódicas (`CHAT_BREAK_INTERVAL`) para responder chats | Combinar prospecção e conversa na mesma sessão |
+| **Análise** | Sincroniza chats e gera relatório estratégico em Markdown | Avaliar métricas, taxa de resposta, unmatches e conversão para Instagram |
 
 ---
 
-## Guía de la interfaz
+## Variáveis principais (`.env`)
 
-| Sección | Función |
-|---------|---------|
-| **Ejecutar** | Elegir modo, iniciar/detener, logs en vivo y progreso |
-| **Resumen** | Métricas de la última sesión (swipe, chat o análisis) |
-| **Variables .env** | Editar y validar variables de entorno |
-| **Gustos / prompts** | Editar JSON de filtros, persona, openers y contexto |
-| **Datos** | Ver conversaciones, instagrams, unmatches, preguntas pendientes e informe |
-| **Setup** | Copiar configs, instalar dependencias, verificar entorno |
+| Variável | Descrição | Padrão |
+|----------|-----------|--------|
+| `UI_LANGUAGE` | Idioma da interface e mensagens (`pt-BR` ou `es`) | `pt-BR` |
+| `AI_PROVIDER` | Provedor de IA (`ollama` local ou `gemini` externo) | `ollama` |
+| `GEMINI_API_KEY` | Chave da API do Google Gemini (obrigatória se `AI_PROVIDER=gemini`) | *(vazio)* |
+| `GEMINI_SWIPE_MODEL` | Modelo multimodal Gemini para avaliar fotos | `gemini-2.5-flash` |
+| `GEMINI_CHAT_MODEL` | Modelo Gemini para chat e relatório de análise | `gemini-2.5-flash` |
+| `OLLAMA_URL` | Endpoint do servidor Ollama local | `http://127.0.0.1:11434` |
+| `SWIPE_MODEL` | Modelo de visão no Ollama | `llava:7b` |
+| `CHAT_MODEL` | Modelo de chat no Ollama | `qwen2.5:7b` |
+| `HEADLESS` | `false` mostra a janela do navegador; `true` oculta | `false` |
+| `BEAUTY_MIN_SCORE` | Nota mínima (1-10) para aprovar o perfil | `8` |
+| `CHAT_DRY_RUN` | `true` gera respostas nos logs sem enviar de verdade | `false` |
 
-También puedes activar o desactivar **sonidos** desde el menú lateral.
-
----
-
-## Consejos útiles
-
-- **Prueba sin riesgo** - activa `CHAT_DRY_RUN=true` para ver qué mensajes generaría la IA sin enviarlos.
-- **Login visible** - mantén `HEADLESS=false` hasta confirmar que la sesión del navegador funciona bien.
-- **Filtros de visión en inglés** - los prompts de `beauty-filter` y `gender-filter` están en inglés porque el modelo de visión responde mejor así; el chat usa el idioma de `AI_LANGUAGE` (por defecto `espanol`).
-- **Detener en cualquier momento** - el botón **Detener** cancela la sesión y cierra Chromium.
-- **Primera sesión lenta** - es normal: se descargan modelos y Chromium si aún no están en tu máquina.
+> **Privacidade**: Com `AI_PROVIDER=ollama`, 100% das imagens e mensagens permanecem no seu computador. Com `AI_PROVIDER=gemini`, as capturas de perfil e o contexto das conversas são enviados diretamente à API do Google Gemini usando sua própria `GEMINI_API_KEY` (enviada via cabeçalho HTTP seguro e armazenada apenas no seu `.env` local com permissão restrita).
 
 ---
 
-## Uso por terminal (CLI)
+## Guia rápido da interface
 
-Si prefieres la línea de comandos en lugar de la app gráfica:
+- **Seletor `PT-BR | ES` e Som**: Na barra lateral você alterna instantaneamente entre Português (BR) e Espanhol, além de ativar ou silenciar efeitos sonoros.
+- **Executar**: Login inicial do navegador, status do Chromium e do provedor de IA, escolha de modo, progresso a cada swipe e logs em tempo real.
+- **Resumo**: Estatísticas consolidadas da última sessão e detalhamento dos filtros.
+- **Variáveis .env**: Seleção rápida entre Ollama e Gemini (com campo de chave mascarado) e edição validada de todas as variáveis.
+- **Gostos / prompts**: Editor JSON integrado com validação automática.
+- **Dados**: Histórico de conversas, Instagrams coletados, unmatches, perguntas pendentes e relatório de análise.
+
+---
+
+## Uso via terminal (CLI) e Desenvolvimento
 
 ```bash
-npm run setup      # copiar configs ejemplo
-npm start          # menú interactivo en terminal
-```
+npm run setup              # criar .env e configs locais a partir dos exemplos
+npm start                  # menu interativo no terminal
 
-Los modos disponibles en CLI son equivalentes a los de la app de escritorio.
+npm run typecheck          # verificar tipos (core)
+npm run typecheck:desktop  # verificar tipos (desktop Electron + React)
+npm test                   # suíte de testes unitários (Vitest)
+npm run test:coverage      # relatório de cobertura
+npm run desktop:build      # compilar core + app Electron
+npm run desktop:dist       # gerar instalador Mac/Windows em release/
+```
 
 ---
 
-## Para desarrolladores
+## Uso responsável e Licença
 
-<details>
-<summary>Estructura del proyecto y comandos de desarrollo</summary>
+O CupiBot automatiza interações no Tinder e no Bumble. **Use por sua própria conta e risco** - plataformas de relacionamento podem restringir ou suspender contas que utilizem automação. O software é fornecido sem garantias de qualquer tipo.
 
-```
-desktop/            → App Electron (main, preload, renderer React)
-src/                → Código del bot (swipe, chat, análisis, IA)
-config/ai/          → Filtros y prompts (privados; ver .example.json)
-context/            → Datos de runtime (privados)
-user-data/          → Sesión del navegador (privado)
-```
-
-```bash
-npm run typecheck          # Verificar tipos (core)
-npm run typecheck:desktop  # Verificar tipos (desktop)
-npm test                   # Tests unitarios
-npm run test:coverage      # Cobertura
-npm run build              # Compilar core a dist/
-npm run desktop:build      # Build de la app Electron
-npm run desktop:dist       # Generar instalador Mac/Windows en release/
-```
-
-</details>
-
----
-
-## Uso responsable
-
-CupiBot automatiza interacciones en Tinder y Bumble. **Úsalo bajo tu propia responsabilidad.**
-
-- Las apps de citas pueden prohibir o limitar la automatización en sus términos de servicio.
-- Existe riesgo de restricciones o baneo de cuenta.
-- Revisa y respeta las políticas de cada plataforma antes de usarlo.
-
-El software se ofrece sin garantía de ningún tipo.
-
----
-
-## Licencia y comunidad
-
-CupiBot es **gratis** y de código abierto bajo licencia **[GNU AGPL v3](LICENSE)**.
-
-Puedes usarlo, estudiarlo y contribuir al proyecto. Si modificas el código y lo distribuyes, o lo ofreces como servicio en red- debes publicar esos cambios bajo la misma licencia. Consulta el archivo `LICENSE` para el texto completo.
-
-Si te ha sido útil, **[deja una estrella en el repositorio](https://github.com/KevinAndrey96/cupibot)** - es la forma más sencilla de apoyar el proyecto.
-
-**[github.com/KevinAndrey96/cupibot](https://github.com/KevinAndrey96/cupibot)**
+Distribuído gratuitamente sob a licença **[GNU AGPL v3](LICENSE)**. Se o projeto ajudou você, **[deixe uma estrela no repositório](https://github.com/KevinAndrey96/cupibot)**.

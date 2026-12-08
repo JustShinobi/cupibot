@@ -13,17 +13,16 @@ import {
   selectVisionPhotos,
 } from "./vision-photo-utils.js";
 import type {
+  AiClientPort,
   ClassifierResult,
   ProfileClassifierPort,
   ProfileInfo,
 } from "../../domain/types.js";
-
-interface OllamaResponse {
-  response: string;
-}
+import { OllamaClient } from "./providers/ollama-client.js";
 
 const RETRY_DELAY_MS = 2_000;
 const CONSULTATION_ATTEMPTS = 2;
+const NON_RETRYABLE_ERROR_RE = /status (?:400|401|403|404)\b|GEMINI_API_KEY/i;
 
 const SCORE_FORMAT_REMINDER =
   "\n\nREMINDER: Score photos/looks only. Ignore personality, bio, and interests. Never refuse to score. Reply with ONE line using format 7:short visual reason. SCORE must be an integer from 1 to 10.";
@@ -36,12 +35,16 @@ function sleep(ms: number): Promise<void> {
 
 export class ProfileClassifier implements ProfileClassifierPort {
   private readonly excludedNames: Set<string>;
+  private readonly client: AiClientPort;
 
   constructor(
-    private readonly ollamaUrl: string,
+    clientOrOllamaUrl: AiClientPort | string,
     private readonly model: string,
     private readonly aiConfig: AiConfigBundle,
   ) {
+    this.client = typeof clientOrOllamaUrl === "string"
+      ? new OllamaClient(clientOrOllamaUrl)
+      : clientOrOllamaUrl;
     this.excludedNames = new Set(aiConfig.excludedNames.names);
   }
 
@@ -329,6 +332,13 @@ export class ProfileClassifier implements ProfileClassifierPort {
       } catch (error) {
         lastError = error;
 
+        if (
+          error instanceof AiConsultationError
+          && NON_RETRYABLE_ERROR_RE.test(error.message)
+        ) {
+          throw error;
+        }
+
         if (attempt < photoBudgets.length - 1) {
           const nextCount = photoBudgets[attempt + 1]!;
 
@@ -355,49 +365,14 @@ export class ProfileClassifier implements ProfileClassifierPort {
     temperature: number,
     timeoutMs: number,
   ): Promise<string> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-    const body: Record<string, unknown> = {
+    return this.client.generate({
+      context,
       model: this.model,
       prompt,
-      stream: false,
-      options: {
-        temperature,
-        num_predict: numPredict,
-      },
-    };
-
-    if (images.length > 0) {
-      body.images = images;
-    }
-
-    try {
-      const response = await fetch(`${this.ollamaUrl}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new AiConsultationError(
-          context,
-          `ollama responded with status ${response.status}`,
-        );
-      }
-
-      const data = (await response.json()) as OllamaResponse;
-
-      return data.response;
-    } catch (error) {
-      if (error instanceof AiConsultationError) {
-        throw error;
-      }
-
-      throw new AiConsultationError(context, error);
-    } finally {
-      clearTimeout(timeout);
-    }
+      images,
+      maxOutputTokens: numPredict,
+      temperature,
+      timeoutMs,
+    });
   }
 }

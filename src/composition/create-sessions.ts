@@ -11,6 +11,7 @@ import { loadAnalysisConfig } from "../config/analysis-config.js";
 import type { Platform } from "../domain/types.js";
 import { ChatGenerator } from "../infrastructure/ai/chat-generator.js";
 import { ConversationAnalyzer } from "../infrastructure/ai/conversation-analyzer.js";
+import { createAiClient } from "../infrastructure/ai/providers/provider-factory.js";
 import { ConversationStore } from "../infrastructure/storage/conversation-store.js";
 import { PersonalContextStore } from "../infrastructure/storage/personal-context-store.js";
 import { InstagramStore } from "../infrastructure/storage/instagram-store.js";
@@ -25,10 +26,11 @@ export function createChatSession(
   const aiConfig = loadAiConfig();
   const chatConfig = buildChatConfig(appConfig);
   const sessionConfig = buildChatSessionConfig(aiConfig);
+  const aiClient = createAiClient(appConfig);
 
   return new ChatSession(
     createChatPage(platform, page),
-    new ChatGenerator(appConfig.ollama.url, appConfig.ollama.chatModel, aiConfig),
+    new ChatGenerator(aiClient, appConfig.ai.chatModel, aiConfig),
     new ConversationStore(),
     new PersonalContextStore(aiConfig.personalContext),
     new InstagramStore(),
@@ -49,10 +51,11 @@ export function createAnalysisSession(
   const conversationStore = new ConversationStore();
   const unmatchStore = new UnmatchStore();
   const instagramStore = new InstagramStore();
+  const aiClient = createAiClient(appConfig);
 
   const analyzer = new ConversationAnalyzer(
-    appConfig.ollama.url,
-    appConfig.ollama.chatModel,
+    aiClient,
+    appConfig.ai.chatModel,
     analysisConfig,
   );
 

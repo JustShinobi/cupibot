@@ -9,6 +9,7 @@ import {
   type StatsTrackerPort,
   type SwipePagePort,
 } from "../domain/types.js";
+import { isAiContentBlockedError } from "../infrastructure/ai/ai-error.js";
 
 export type SwipeExitReason = "completed" | "aborted" | "out_of_likes";
 
@@ -99,6 +100,8 @@ export class SwipeSession {
 
         if (totalSwipes % 10 === 0) {
           this.statsTracker.printProgress(totalSwipes, this.config.maxSwipes);
+        } else {
+          this.statsTracker.emitProgress?.(totalSwipes, this.config.maxSwipes);
         }
       } catch (error) {
         this.statsTracker.recordError();
@@ -222,7 +225,25 @@ export class SwipeSession {
       return { direction, profile: null };
     }
 
-    const result = await this.classifier.classify(profile);
+    let result;
+
+    try {
+      result = await this.classifier.classify(profile);
+    } catch (error) {
+      if (isAiContentBlockedError(error)) {
+        this.statsTracker.recordError();
+        const fallback = this.config.onExtractFailure === "like"
+          ? SwipeDirection.RIGHT
+          : SwipeDirection.LEFT;
+        console.warn(
+          `[AI] profile blocked by safety filter (${error.message}), applying ON_EXTRACT_FAILURE=${this.config.onExtractFailure}`,
+        );
+
+        return { direction: fallback, profile: null };
+      }
+
+      throw error;
+    }
 
     if (!result.approved) {
       this.statsTracker.recordFiltered(result.rejectedBy!);

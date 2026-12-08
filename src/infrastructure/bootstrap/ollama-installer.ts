@@ -20,6 +20,11 @@ import {
   mapOllamaDownloadPercent,
   type BootstrapProgressCallback,
 } from "./bootstrap-progress.js";
+import { resolveUiLanguage } from "../../config/env.js";
+
+function msg(ptBr: string, es: string): string {
+  return resolveUiLanguage() === "es" ? es : ptBr;
+}
 
 const MAC_DOWNLOAD_URL = "https://ollama.com/download/Ollama-darwin.zip";
 const WIN_DOWNLOAD_URL = "https://ollama.com/download/OllamaSetup.exe";
@@ -56,7 +61,7 @@ export async function ensureOllamaInstalled(
     log("Ollama CLI: missing - installing via Homebrew...");
     onProgress?.(bootstrapProgress(
       "ollama-install",
-      "Instalando Ollama con Homebrew...",
+      msg("Instalando Ollama via Homebrew...", "Instalando Ollama con Homebrew..."),
       null,
     ));
 
@@ -68,7 +73,7 @@ export async function ensureOllamaInstalled(
         log(`Ollama CLI: ${brewBinary}`);
         onProgress?.(bootstrapProgress(
           "ollama-install",
-          "Ollama instalado",
+          msg("Ollama instalado", "Ollama instalado"),
           BOOTSTRAP_PERCENT.ollamaExtract,
         ));
 
@@ -119,7 +124,7 @@ async function installOllamaMacManaged(
 
   onProgress?.(bootstrapProgress(
     "ollama-extract",
-    "Extrayendo Ollama...",
+    msg("Extraindo Ollama...", "Extrayendo Ollama..."),
     BOOTSTRAP_PERCENT.ollamaExtract,
   ));
   log("Extracting Ollama for macOS...");
@@ -146,7 +151,7 @@ async function installOllamaWindowsManaged(
 
   onProgress?.(bootstrapProgress(
     "ollama-install",
-    "Ejecutando instalador de Ollama...",
+    msg("Executando instalador do Ollama...", "Ejecutando instalador de Ollama..."),
     BOOTSTRAP_PERCENT.ollamaExtract,
   ));
   log("Running Ollama Windows installer...");
@@ -168,7 +173,7 @@ async function installOllamaLinuxManaged(
 ): Promise<void> {
   onProgress?.(bootstrapProgress(
     "ollama-install",
-    "Instalando Ollama en Linux...",
+    msg("Instalando Ollama no Linux...", "Instalando Ollama en Linux..."),
     null,
   ));
   log("Installing Ollama via official install script...");
@@ -176,7 +181,7 @@ async function installOllamaLinuxManaged(
   await runCommand("sh", ["-c", "curl -fsSL https://ollama.com/install.sh | sh"]);
   onProgress?.(bootstrapProgress(
     "ollama-install",
-    "Ollama instalado",
+    msg("Ollama instalado", "Ollama instalado"),
     BOOTSTRAP_PERCENT.ollamaExtract,
   ));
 }
@@ -190,13 +195,15 @@ function reportDownloadProgress(
     return;
   }
 
+  const prefix = msg("Baixando Ollama...", "Descargando Ollama...");
+
   if (total > 0) {
     const downloadPercent = Math.min(100, Math.round((received / total) * 100));
     const overallPercent = mapOllamaDownloadPercent(downloadPercent);
 
     onProgress(bootstrapProgress(
       "ollama-download",
-      `Descargando Ollama... ${downloadPercent}% (${formatByteSize(received)} / ${formatByteSize(total)})`,
+      `${prefix} ${downloadPercent}% (${formatByteSize(received)} / ${formatByteSize(total)})`,
       overallPercent,
     ));
 
@@ -205,7 +212,7 @@ function reportDownloadProgress(
 
   onProgress(bootstrapProgress(
     "ollama-download",
-    `Descargando Ollama... ${formatByteSize(received)}`,
+    `${prefix} ${formatByteSize(received)}`,
     null,
   ));
 }

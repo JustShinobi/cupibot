@@ -35,9 +35,26 @@ describe("app mode helpers", () => {
     expect(modeNeedsOllama("tinder-swipe")).toBe(true);
   });
 
-  it("returns human labels", () => {
+  it("returns localized human labels for pt-BR (default) and es", () => {
     expect(modeLabel("tinder-swipe-chat")).toBe("Tinder Swipe + Chat");
-    expect(modeLabel("tinder-analisis")).toBe("Tinder Análisis");
+    expect(modeLabel("tinder-analisis", "pt-BR")).toBe("Tinder Análise");
+    expect(modeLabel("tinder-analisis", "es")).toBe("Tinder Análisis");
+  });
+
+  it("skips local Ollama requirement when AI_PROVIDER is gemini", () => {
+    const ollamaApp = loadAppConfig();
+    const geminiApp: ResolvedAppConfig = {
+      ...ollamaApp,
+      ai: {
+        provider: "gemini",
+        swipeModel: "gemini-2.5-flash",
+        chatModel: "gemini-2.5-flash",
+      },
+    };
+
+    expect(modeNeedsOllama("tinder-swipe", ollamaApp)).toBe(true);
+    expect(modeNeedsOllama("tinder-swipe", geminiApp)).toBe(false);
+    expect(modelsForMode("tinder-swipe-chat", geminiApp)).toEqual(["gemini-2.5-flash"]);
   });
 });
 

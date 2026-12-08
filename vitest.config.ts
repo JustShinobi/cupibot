@@ -13,6 +13,7 @@ export default defineConfig({
         "src/config/**/*.ts",
         "src/domain/**/*.ts",
         "src/composition/**/*.ts",
+        "src/infrastructure/ai/**/*.ts",
       ],
       exclude: [
         "src/**/*.d.ts",

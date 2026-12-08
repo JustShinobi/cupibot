@@ -1,6 +1,21 @@
-import type { ChatConfig, ChatSessionConfig, Platform, SessionConfig } from "../domain/types.js";
+import type {
+  AiProviderId,
+  ChatConfig,
+  ChatSessionConfig,
+  Platform,
+  SessionConfig,
+  UiLanguage,
+} from "../domain/types.js";
 import type { AiConfigBundle } from "./ai-config.js";
-import { envBool, envInt, envOneOf, envString, normalizeOllamaUrl } from "./env.js";
+import {
+  envBool,
+  envInt,
+  envOneOf,
+  envString,
+  normalizeApiBaseUrl,
+  normalizeOllamaUrl,
+  resolveUiLanguage,
+} from "./env.js";
 
 export type AppMode =
   | "tinder-swipe"
@@ -9,9 +24,25 @@ export type AppMode =
   | "tinder-swipe-chat"
   | "tinder-analisis";
 
+export const DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
+export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+
 export interface ResolvedAppConfig {
+  ui: { language: UiLanguage };
+  ai: {
+    provider: AiProviderId;
+    swipeModel: string;
+    chatModel: string;
+  };
   browser: { headless: boolean };
   ollama: { url: string; swipeModel: string; chatModel: string };
+  gemini: {
+    apiKey: string;
+    baseUrl: string;
+    swipeModel: string;
+    chatModel: string;
+    maxRateLimitRetries: number;
+  };
   swipe: {
     tinder: { minSwipes: number; maxSwipes: number };
     bumble: { minSwipes: number; maxSwipes: number };
@@ -41,15 +72,41 @@ export interface ResolvedAppConfig {
 }
 
 export function loadAppConfig(): ResolvedAppConfig {
+  const provider = envOneOf(
+    "AI_PROVIDER",
+    ["ollama", "gemini"] as const,
+    "ollama",
+  );
+  const ollama = {
+    url: normalizeOllamaUrl(envString("OLLAMA_URL", "http://127.0.0.1:11434")),
+    swipeModel: envString("SWIPE_MODEL", "llava:7b"),
+    chatModel: envString("CHAT_MODEL", "qwen2.5:7b"),
+  };
+  const gemini = {
+    apiKey: envString("GEMINI_API_KEY", "").trim(),
+    baseUrl: normalizeApiBaseUrl(
+      envString("GEMINI_BASE_URL", DEFAULT_GEMINI_BASE_URL),
+      DEFAULT_GEMINI_BASE_URL,
+    ),
+    swipeModel: envString("GEMINI_SWIPE_MODEL", DEFAULT_GEMINI_MODEL),
+    chatModel: envString("GEMINI_CHAT_MODEL", DEFAULT_GEMINI_MODEL),
+    maxRateLimitRetries: Math.max(0, envInt("GEMINI_MAX_RETRIES", 3)),
+  };
+
   return {
+    ui: {
+      language: resolveUiLanguage(),
+    },
+    ai: {
+      provider,
+      swipeModel: provider === "gemini" ? gemini.swipeModel : ollama.swipeModel,
+      chatModel: provider === "gemini" ? gemini.chatModel : ollama.chatModel,
+    },
     browser: {
       headless: envBool("HEADLESS", false),
     },
-    ollama: {
-      url: normalizeOllamaUrl(envString("OLLAMA_URL", "http://127.0.0.1:11434")),
-      swipeModel: envString("SWIPE_MODEL", "llava:7b"),
-      chatModel: envString("CHAT_MODEL", "qwen2.5:7b"),
-    },
+    ollama,
+    gemini,
     swipe: {
       tinder: {
         minSwipes: envInt("TINDER_MIN_SWIPES", 100),
@@ -121,7 +178,7 @@ export function buildSessionConfig(
     restBreakMinMs: app.swipe.restBreakMinMs,
     restBreakMaxMs: app.swipe.restBreakMaxMs,
     chatBreakResumeMs: app.swipe.chatBreakResumeMs,
-    swipeModel: app.ollama.swipeModel,
+    swipeModel: app.ai.swipeModel,
     ollamaUrl: app.ollama.url,
     minAttractivenessScore,
     chatBreakInterval: app.swipe.chatBreakInterval,
@@ -137,7 +194,7 @@ export function buildChatConfig(app: ResolvedAppConfig): ChatConfig {
   return {
     chatDryRun: app.chat.dryRun,
     chatReplyAll: app.chat.replyAll,
-    chatModel: app.ollama.chatModel,
+    chatModel: app.ai.chatModel,
     chatSendDelayS: app.chat.sendDelayS,
     chatMaxConversations: app.chat.maxConversations,
     chatCycleMinMin: app.chat.cycleMinMin,
@@ -207,7 +264,10 @@ function validateSessionConfig(
   }
 }
 
-export function modeLabel(mode: AppMode): string {
+export function modeLabel(
+  mode: AppMode,
+  language: UiLanguage = resolveUiLanguage(),
+): string {
   switch (mode) {
     case "tinder-swipe":
       return "Tinder Swipe";
@@ -218,7 +278,7 @@ export function modeLabel(mode: AppMode): string {
     case "tinder-swipe-chat":
       return "Tinder Swipe + Chat";
     case "tinder-analisis":
-      return "Tinder Análisis";
+      return language === "es" ? "Tinder Análisis" : "Tinder Análise";
   }
 }
 
@@ -248,8 +308,16 @@ export function modeUsesScrape(mode: AppMode): boolean {
   return modeUsesAnalysis(mode);
 }
 
-export function modeNeedsOllama(_mode: AppMode): boolean {
-  return true;
+export function providerNeedsLocalOllama(provider: AiProviderId): boolean {
+  return provider === "ollama";
+}
+
+export function modeNeedsOllama(_mode: AppMode, config?: ResolvedAppConfig): boolean {
+  if (!config) {
+    return true;
+  }
+
+  return providerNeedsLocalOllama(config.ai.provider);
 }
 
 export function modeUsesChatBreaks(mode: AppMode): boolean {
@@ -263,17 +331,17 @@ export function modelsForMode(
   const models = new Set<string>();
 
   if (modeUsesAnalysis(mode)) {
-    models.add(config.ollama.chatModel);
+    models.add(config.ai.chatModel);
 
     return [...models];
   }
 
   if (modeUsesSwipe(mode)) {
-    models.add(config.ollama.swipeModel);
+    models.add(config.ai.swipeModel);
   }
 
   if (modeUsesChat(mode)) {
-    models.add(config.ollama.chatModel);
+    models.add(config.ai.chatModel);
   }
 
   return [...models];

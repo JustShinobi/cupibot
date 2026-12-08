@@ -1,6 +1,9 @@
 import type { BrowserWindow } from "electron";
-import type { AppMode } from "../../shared/types.js";
+import type { AiProviderId, AppMode } from "../../shared/types.js";
 import type { Platform } from "../../../src/domain/types.js";
+import { loadAppConfig } from "../../../src/config/app-config.js";
+import { setDataDir } from "../../../src/config/data-dir.js";
+import { reloadEnv } from "../../../src/config/env.js";
 import { runCupiBot, runBrowserLogin } from "../../../src/cupibot-runner.js";
 import { browserSessionExists } from "../../../src/infrastructure/persistence/session-storage.js";
 import { isChromiumInstalled } from "../../../src/infrastructure/bootstrap/playwright-bootstrap.js";
@@ -15,7 +18,7 @@ export class CupiBotService {
   private abortController: AbortController | null = null;
   private running = false;
   private bootstrapPromise: Promise<void> | null = null;
-  private bootstrapReady = false;
+  private bootstrappedProvider: AiProviderId | null = null;
 
   constructor(private readonly getWindow: () => BrowserWindow | null) {}
 
@@ -23,12 +26,22 @@ export class CupiBotService {
     return getCupiBotDataDir();
   }
 
+  private currentAppConfig() {
+    setDataDir(getCupiBotDataDir());
+    reloadEnv();
+
+    return loadAppConfig();
+  }
+
   async checkBootstrap(): Promise<BootstrapStatus> {
+    const appConfig = this.currentAppConfig();
     const ollama = (await locateOllamaBinary()) !== null;
 
     return {
       chromium: isChromiumInstalled(),
       ollama,
+      aiProvider: appConfig.ai.provider,
+      geminiApiKeyConfigured: appConfig.gemini.apiKey.length > 0,
     };
   }
 
@@ -39,16 +52,32 @@ export class CupiBotService {
       return;
     }
 
+    const appConfig = this.currentAppConfig();
+
     this.bootstrapPromise = runDependencyBootstrap((progress) => {
       this.emitBootstrapProgress(progress);
     });
 
     try {
       await this.bootstrapPromise;
-      this.bootstrapReady = true;
+      this.bootstrappedProvider = appConfig.ai.provider;
     } finally {
       this.bootstrapPromise = null;
     }
+  }
+
+  private canSkipBootstrap(): boolean {
+    const appConfig = this.currentAppConfig();
+
+    if (!isChromiumInstalled()) {
+      return false;
+    }
+
+    if (appConfig.ai.provider === "gemini") {
+      return true;
+    }
+
+    return this.bootstrappedProvider === "ollama";
   }
 
   isRunning(): boolean {
@@ -89,7 +118,7 @@ export class CupiBotService {
         signal: this.abortController.signal,
         onLog: emitLog,
         onBootstrapProgress: emitBootstrapProgress,
-        skipBootstrap: this.bootstrapReady,
+        skipBootstrap: isChromiumInstalled(),
       });
 
       if (!result.ok && result.error) {
@@ -140,7 +169,7 @@ export class CupiBotService {
         onLog: emitLog,
         onProgress: emitProgress,
         onBootstrapProgress: emitBootstrapProgress,
-        skipBootstrap: this.bootstrapReady,
+        skipBootstrap: this.canSkipBootstrap(),
         keepOllamaAlive: true,
       });
 

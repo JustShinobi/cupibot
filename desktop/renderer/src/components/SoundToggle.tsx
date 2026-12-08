@@ -1,7 +1,9 @@
+import { useI18n } from "../context/I18nContext";
 import { useSound } from "../context/SoundContext";
 
 export function SoundToggle() {
   const { enabled, toggle } = useSound();
+  const { t } = useI18n();
 
   return (
     <button
@@ -9,9 +11,9 @@ export function SoundToggle() {
       className="sound-toggle"
       onClick={toggle}
       aria-pressed={enabled}
-      title={enabled ? "Silenciar sonidos" : "Activar sonidos"}
+      title={enabled ? t.sidebar.muteTitle : t.sidebar.unmuteTitle}
     >
-      {enabled ? "Sonido ON" : "Sonido OFF"}
+      {enabled ? t.sidebar.soundOn : t.sidebar.soundOff}
     </button>
   );
 }

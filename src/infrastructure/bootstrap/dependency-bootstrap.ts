@@ -5,7 +5,8 @@ import {
   installChromium,
   isChromiumInstalled,
 } from "./playwright-bootstrap.js";
-import { loadAppConfig } from "../../config/app-config.js";
+import { loadAppConfig, providerNeedsLocalOllama } from "../../config/app-config.js";
+import type { UiLanguage } from "../../domain/types.js";
 import { OllamaManager } from "../ai/ollama-manager.js";
 import {
   BOOTSTRAP_PERCENT,
@@ -20,35 +21,72 @@ export class BootstrapError extends Error {
   }
 }
 
-export async function runDependencyBootstrap(
+function msg(lang: UiLanguage, ptBr: string, es: string): string {
+  return lang === "es" ? es : ptBr;
+}
+
+export async function runBrowserBootstrap(
   onProgress?: BootstrapProgressCallback,
 ): Promise<void> {
-  console.log("[Bootstrap] checking runtime dependencies...");
+  const appConfig = loadAppConfig();
+  const lang = appConfig.ui.language;
+
+  console.log("[Bootstrap] checking browser runtime dependencies...");
   onProgress?.(bootstrapProgress(
     "checking",
-    "Verificando dependencias...",
+    msg(lang, "Verificando navegador...", "Verificando navegador..."),
     0,
   ));
 
-  await ensureChromium(onProgress);
-  await ensureOllamaCli(onProgress);
-  await ensureOllamaServer(onProgress);
+  await ensureChromium(onProgress, lang);
 
   onProgress?.(bootstrapProgress(
     "complete",
-    "Dependencias listas",
+    msg(lang, "Navegador pronto", "Navegador listo"),
+    BOOTSTRAP_PERCENT.complete,
+  ));
+}
+
+export async function runDependencyBootstrap(
+  onProgress?: BootstrapProgressCallback,
+): Promise<void> {
+  const appConfig = loadAppConfig();
+  const lang = appConfig.ui.language;
+
+  console.log("[Bootstrap] checking runtime dependencies...");
+  onProgress?.(bootstrapProgress(
+    "checking",
+    msg(lang, "Verificando dependências...", "Verificando dependencias..."),
+    0,
+  ));
+
+  await ensureChromium(onProgress, lang);
+
+  if (providerNeedsLocalOllama(appConfig.ai.provider)) {
+    await ensureOllamaCli(onProgress);
+    await ensureOllamaServer(appConfig.ollama.url, lang, onProgress);
+  } else {
+    console.log(`[Bootstrap] external AI provider "${appConfig.ai.provider}" selected - skipping local Ollama bootstrap`);
+  }
+
+  onProgress?.(bootstrapProgress(
+    "complete",
+    msg(lang, "Dependências prontas", "Dependencias listas"),
     BOOTSTRAP_PERCENT.complete,
   ));
 
   console.log("[Bootstrap] runtime dependencies ready");
 }
 
-async function ensureChromium(onProgress?: BootstrapProgressCallback): Promise<void> {
+async function ensureChromium(
+  onProgress: BootstrapProgressCallback | undefined,
+  lang: UiLanguage,
+): Promise<void> {
   if (isChromiumInstalled()) {
     console.log("[Bootstrap] Playwright Chromium: installed");
     onProgress?.(bootstrapProgress(
       "chromium",
-      "Chromium ya instalado",
+      msg(lang, "Chromium já instalado", "Chromium ya instalado"),
       BOOTSTRAP_PERCENT.chromiumDone,
     ));
 
@@ -59,7 +97,7 @@ async function ensureChromium(onProgress?: BootstrapProgressCallback): Promise<v
   console.log("[Bootstrap] this may take a few minutes on first run...");
   onProgress?.(bootstrapProgress(
     "chromium",
-    "Descargando Chromium de Playwright...",
+    msg(lang, "Baixando Chromium do Playwright...", "Descargando Chromium de Playwright..."),
     null,
   ));
 
@@ -82,7 +120,7 @@ async function ensureChromium(onProgress?: BootstrapProgressCallback): Promise<v
   console.log("[Bootstrap] Playwright Chromium: ready");
   onProgress?.(bootstrapProgress(
     "chromium",
-    "Chromium listo",
+    msg(lang, "Chromium pronto", "Chromium listo"),
     BOOTSTRAP_PERCENT.chromiumDone,
   ));
 }
@@ -102,13 +140,14 @@ async function ensureOllamaCli(onProgress?: BootstrapProgressCallback): Promise<
   }
 }
 
-async function ensureOllamaServer(onProgress?: BootstrapProgressCallback): Promise<void> {
-  const appConfig = loadAppConfig();
-  const baseUrl = appConfig.ollama.url;
-
+async function ensureOllamaServer(
+  baseUrl: string,
+  lang: UiLanguage,
+  onProgress?: BootstrapProgressCallback,
+): Promise<void> {
   onProgress?.(bootstrapProgress(
     "ollama-server",
-    "Arrancando servidor Ollama...",
+    msg(lang, "Iniciando servidor Ollama...", "Arrancando servidor Ollama..."),
     BOOTSTRAP_PERCENT.ollamaServer,
   ));
 
@@ -119,7 +158,7 @@ async function ensureOllamaServer(onProgress?: BootstrapProgressCallback): Promi
     console.log(`[Bootstrap] Ollama server: ${baseUrl}`);
     onProgress?.(bootstrapProgress(
       "ollama-server",
-      "Servidor Ollama en marcha",
+      msg(lang, "Servidor Ollama em execução", "Servidor Ollama en marcha"),
       BOOTSTRAP_PERCENT.complete,
     ));
   } catch (error) {

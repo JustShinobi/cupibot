@@ -2,6 +2,25 @@ import type { Page, BrowserContext } from "playwright";
 
 export type Platform = "tinder" | "bumble";
 
+export type AiProviderId = "ollama" | "gemini";
+
+export type UiLanguage = "pt-BR" | "es";
+
+export interface AiCompletionRequest {
+  context: string;
+  model: string;
+  prompt: string;
+  images?: string[];
+  temperature: number;
+  maxOutputTokens: number;
+  timeoutMs: number;
+}
+
+export interface AiClientPort {
+  readonly provider: AiProviderId;
+  generate(request: AiCompletionRequest): Promise<string>;
+}
+
 export enum SwipeDirection {
   RIGHT = "right",
   LEFT = "left",
@@ -73,6 +92,7 @@ export interface StatsTrackerPort {
   recordError(): void;
   finish(): void;
   summary(): SessionStats;
+  emitProgress?(current: number, max: number): void;
   printProgress(current: number, max: number): void;
   printSummary(): void;
 }
@@ -229,13 +249,17 @@ export interface ConversationAnalyzerPort {
   ): Promise<AnalysisReport>;
 }
 
-export interface OllamaManagerPort {
+export interface AiRuntimeManagerPort {
+  readonly provider: AiProviderId;
+  readonly requiresLocalBootstrap: boolean;
   startServer(): Promise<void>;
   ensureReady(models: string[]): Promise<void>;
   activate(model: string): Promise<void>;
   releaseModels(): Promise<void>;
   shutdown(): Promise<void>;
 }
+
+export type OllamaManagerPort = AiRuntimeManagerPort;
 
 export interface InstagramEntry {
   name: string;
