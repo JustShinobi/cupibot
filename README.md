@@ -37,7 +37,7 @@ O CupiBot é um aplicativo desktop (com interface em **Português BR** por padr�
 
 Você escolhe como executar a IA:
 - **Local com Ollama (padrão offline)** - roda 100% na sua máquina, sem enviar fotos ou conversas para a nuvem. O CupiBot instala e gerencia o Ollama automaticamente.
-- **API externa com Google Gemini** - usa modelos multimodais como `gemini-2.5-flash` na nuvem, sem precisar baixar gigabytes de modelos locais nem exigir GPU dedicada.
+- **API externa com Google Gemini** - carrega dinamicamente os modelos disponíveis na sua conta Google (incluindo a família Gemini 4 e Gemini 3) e permite escolher tanto o modelo quanto o `thinkingLevel`, sem precisar baixar modelos locais nem exigir GPU dedicada.
 
 ---
 
@@ -122,8 +122,9 @@ Vá até a aba **Variáveis .env**:
 
 - **Para usar Google Gemini (API externa, sem baixar modelos locais)**:
   1. Selecione **Google Gemini (API Externa)** (`AI_PROVIDER=gemini`).
-  2. Gere uma chave gratuita ou paga no [Google AI Studio](https://aistudio.google.com/apikey) e cole em `GEMINI_API_KEY`.
-  3. Mantenha `GEMINI_SWIPE_MODEL=gemini-2.5-flash` e `GEMINI_CHAT_MODEL=gemini-2.5-flash` (ou ajuste para o modelo Gemini desejado) e clique em **Salvar alterações**.
+  2. Gere uma chave no [Google AI Studio](https://aistudio.google.com/apikey) e cole em `GEMINI_API_KEY`.
+  3. O aplicativo carregará automaticamente direto da API do Google todos os modelos compatíveis da sua conta (ou clique em **Carregar modelos**).
+  4. Escolha nos seletores o **Modelo de visão / swipe** (`GEMINI_SWIPE_MODEL`), o **Modelo de chat / análise** (`GEMINI_CHAT_MODEL`) e o **Nível de raciocínio** (`GEMINI_THINKING_LEVEL`: padrão do modelo, `minimal`, `low`, `medium`, `high` ou `xhigh`, conforme suportado pelo modelo escolhido) e clique em **Salvar alterações**.
 - **Para usar Ollama Local (100% offline)**:
   1. Mantenha **Ollama (Local)** (`AI_PROVIDER=ollama`).
   2. Na aba **Setup**, clique em **Instalar dependências** para garantir que o Chromium e o Ollama estejam prontos.
@@ -171,8 +172,9 @@ Os arquivos `.json` reais e o `.env` **não são enviados ao Git** - permanecem 
 | `UI_LANGUAGE` | Idioma da interface e mensagens (`pt-BR` ou `es`) | `pt-BR` |
 | `AI_PROVIDER` | Provedor de IA (`ollama` local ou `gemini` externo) | `ollama` |
 | `GEMINI_API_KEY` | Chave da API do Google Gemini (obrigatória se `AI_PROVIDER=gemini`) | *(vazio)* |
-| `GEMINI_SWIPE_MODEL` | Modelo multimodal Gemini para avaliar fotos | `gemini-2.5-flash` |
-| `GEMINI_CHAT_MODEL` | Modelo Gemini para chat e relatório de análise | `gemini-2.5-flash` |
+| `GEMINI_SWIPE_MODEL` | Modelo multimodal Gemini escolhido na lista da API | *(escolhido pelo usuário)* |
+| `GEMINI_CHAT_MODEL` | Modelo Gemini de chat/análise escolhido na lista da API | *(escolhido pelo usuário)* |
+| `GEMINI_THINKING_LEVEL` | Nível de raciocínio (`default`, `minimal`, `low`, `medium`, `high`, `xhigh`) | `default` |
 | `OLLAMA_URL` | Endpoint do servidor Ollama local | `http://127.0.0.1:11434` |
 | `SWIPE_MODEL` | Modelo de visão no Ollama | `llava:7b` |
 | `CHAT_MODEL` | Modelo de chat no Ollama | `qwen2.5:7b` |

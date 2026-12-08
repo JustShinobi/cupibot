@@ -50,9 +50,13 @@ function shouldOpenExternalUrl(url: string): boolean {
   const rendererUrl = resolveRendererUrl();
 
   if (rendererUrl) {
-    const rendererOrigin = new URL(rendererUrl).origin;
+    try {
+      const rendererOrigin = new URL(rendererUrl).origin;
 
-    if (url.startsWith(rendererOrigin)) {
+      if (new URL(url).origin === rendererOrigin) {
+        return false;
+      }
+    } catch {
       return false;
     }
   }
@@ -144,6 +148,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.CONFIG_SET_UI_LANGUAGE, (_event, language) => {
     configService.setUiLanguage(language);
   });
+  ipcMain.handle(
+    IPC_CHANNELS.CONFIG_LIST_GEMINI_MODELS,
+    (_event, apiKey: string, baseUrl?: string) => configService.listGeminiModels(apiKey, baseUrl),
+  );
   ipcMain.handle(IPC_CHANNELS.CONFIG_LIST_JSON, () => configService.listJsonConfigs());
   ipcMain.handle(IPC_CHANNELS.CONFIG_READ_JSON, (_event, relativePath: string) =>
     configService.readJson(relativePath));

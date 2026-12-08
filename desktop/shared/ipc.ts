@@ -2,6 +2,7 @@ import type {
   AiProviderId,
   AppMode,
   BootstrapProgress,
+  GeminiModelOption,
   LogEntry,
   RunCupiBotResult,
   SwipeProgress,
@@ -12,6 +13,8 @@ export type {
   AiProviderId,
   AppMode,
   BootstrapProgress,
+  GeminiModelOption,
+  GeminiThinkingLevel,
   LogEntry,
   RunCupiBotResult,
   SwipeProgress,
@@ -23,6 +26,7 @@ export const IPC_CHANNELS = {
   CONFIG_WRITE_ENV: "config:writeEnv",
   CONFIG_GET_UI_LANGUAGE: "config:getUiLanguage",
   CONFIG_SET_UI_LANGUAGE: "config:setUiLanguage",
+  CONFIG_LIST_GEMINI_MODELS: "config:listGeminiModels",
   CONFIG_READ_JSON: "config:readJson",
   CONFIG_WRITE_JSON: "config:writeJson",
   CONFIG_VALIDATE: "config:validate",
@@ -66,6 +70,7 @@ export interface BootstrapStatus {
   ollama: boolean;
   aiProvider: AiProviderId;
   geminiApiKeyConfigured: boolean;
+  geminiModelsConfigured: boolean;
 }
 
 export interface ConversationListItem {
@@ -91,6 +96,7 @@ export interface CupiBotApi {
   writeEnv(variables: EnvVariable[]): Promise<void>;
   getUiLanguage(): Promise<UiLanguage>;
   setUiLanguage(language: UiLanguage): Promise<void>;
+  listGeminiModels(apiKey: string, baseUrl?: string): Promise<GeminiModelOption[]>;
   listJsonConfigs(): Promise<ConfigJsonFile[]>;
   readJson(relativePath: string): Promise<string>;
   writeJson(relativePath: string, content: string): Promise<void>;

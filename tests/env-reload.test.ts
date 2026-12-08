@@ -51,6 +51,18 @@ describe("env-file helpers", () => {
     expect(entries.find((e) => e.key === "AI_PROVIDER")?.value).toBe("ollama");
     expect(entries.find((e) => e.key === "GEMINI_API_KEY")?.value).toBe("");
   });
+
+  it("handles quoted values, inline # comments, and sanitizes multiline values on serialize", () => {
+    const parsed = parseEnvContent('API_KEY="abc#123"\nPLAIN=val # inline comment\n');
+    expect(parsed[0]?.value).toBe("abc#123");
+    expect(parsed[1]?.value).toBe("val");
+
+    const serialized = serializeEnvEntries([
+      { key: "SECRET", value: "my#value\nline2" },
+    ]);
+    expect(serialized).toContain('SECRET="my#value line2"');
+    expect(parseEnvContent(serialized)[0]?.value).toBe("my#value line2");
+  });
 });
 
 describe("reloadEnv hot-reload override", () => {

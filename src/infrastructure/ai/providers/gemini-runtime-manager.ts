@@ -1,7 +1,7 @@
 import { DEFAULT_GEMINI_BASE_URL } from "../../../config/app-config.js";
 import type { AiRuntimeManagerPort } from "../../../domain/types.js";
 import { AiConsultationError } from "../ai-error.js";
-import { normalizeGeminiModelName } from "./gemini-client.js";
+import { normalizeGeminiModelName } from "./gemini-models.js";
 
 const PREFLIGHT_TIMEOUT_MS = 12_000;
 
@@ -39,7 +39,16 @@ export class GeminiRuntimeManager implements AiRuntimeManagerPort {
   async ensureReady(models: string[]): Promise<void> {
     await this.startServer();
 
-    const uniqueModels = [...new Set(models.map((m) => normalizeGeminiModelName(m)).filter(Boolean))];
+    const cleaned = models.map((m) => normalizeGeminiModelName(m));
+
+    if (cleaned.length === 0 || cleaned.some((m) => !m)) {
+      throw new AiConsultationError(
+        "gemini setup",
+        "gemini model is not selected - load models and choose GEMINI_SWIPE_MODEL / GEMINI_CHAT_MODEL in .env",
+      );
+    }
+
+    const uniqueModels = [...new Set(cleaned)];
 
     for (const model of uniqueModels) {
       await this.verifyModelAccess(model);
@@ -66,6 +75,14 @@ export class GeminiRuntimeManager implements AiRuntimeManagerPort {
     this.activeModel = null;
   }
 
+  private redactSecret(text: string): string {
+    if (!this.apiKey || this.apiKey.length < 6) {
+      return text;
+    }
+
+    return text.replaceAll(this.apiKey, "[REDACTED]");
+  }
+
   private async verifyModelAccess(model: string): Promise<void> {
     const url = `${this.baseUrl}/models/${encodeURIComponent(model)}`;
 
@@ -89,7 +106,11 @@ export class GeminiRuntimeManager implements AiRuntimeManagerPort {
         throw error;
       }
 
-      throw new AiConsultationError("gemini model verification", error);
+      const raw = error instanceof Error ? error.message : String(error);
+      throw new AiConsultationError(
+        "gemini model verification",
+        `gemini network error: ${this.redactSecret(raw)}`,
+      );
     }
   }
 }

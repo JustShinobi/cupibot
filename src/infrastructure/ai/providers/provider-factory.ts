@@ -11,6 +11,7 @@ export function createAiClient(appConfig: ResolvedAppConfig): AiClientPort {
       return new GeminiClient({
         apiKey: appConfig.gemini.apiKey,
         baseUrl: appConfig.gemini.baseUrl,
+        thinkingLevel: appConfig.gemini.thinkingLevel,
         maxRateLimitRetries: appConfig.gemini.maxRateLimitRetries,
       });
     case "ollama":

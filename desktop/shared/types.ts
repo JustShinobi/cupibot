@@ -1,6 +1,8 @@
 export type { AppMode } from "../../src/config/app-config.js";
 export type {
   AiProviderId,
+  GeminiModelOption,
+  GeminiThinkingLevel,
   UiLanguage,
 } from "../../src/domain/types.js";
 export type {

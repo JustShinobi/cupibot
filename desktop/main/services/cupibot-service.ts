@@ -42,6 +42,8 @@ export class CupiBotService {
       ollama,
       aiProvider: appConfig.ai.provider,
       geminiApiKeyConfigured: appConfig.gemini.apiKey.length > 0,
+      geminiModelsConfigured:
+        appConfig.gemini.swipeModel.length > 0 && appConfig.gemini.chatModel.length > 0,
     };
   }
 

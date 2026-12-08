@@ -223,9 +223,18 @@ export function DashboardPage() {
             Chromium {bootstrap?.chromium ? t.dashboard.ready : t.dashboard.pending}
           </span>
           {isGemini ? (
-            <span className={`status-pill ${bootstrap?.geminiApiKeyConfigured ? "ok" : "bad"}`}>
+            <span
+              className={`status-pill ${
+                bootstrap?.geminiApiKeyConfigured && bootstrap.geminiModelsConfigured ? "ok" : "bad"
+              }`}
+            >
               <span className="status-dot" />
-              Gemini {bootstrap?.geminiApiKeyConfigured ? t.dashboard.geminiReady : t.dashboard.geminiMissingKey}
+              Gemini{" "}
+              {!bootstrap?.geminiApiKeyConfigured
+                ? t.dashboard.geminiMissingKey
+                : bootstrap.geminiModelsConfigured
+                  ? t.dashboard.geminiReady
+                  : t.dashboard.geminiMissingModel}
             </span>
           ) : (
             <span className={`status-pill ${bootstrap?.ollama ? "ok" : "bad"}`}>

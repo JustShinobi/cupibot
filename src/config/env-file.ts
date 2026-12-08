@@ -9,6 +9,56 @@ function isBannerOrDividerComment(commentBody: string): boolean {
   return /^[═─\-=_*]{4,}/.test(commentBody.trim());
 }
 
+function parseRawEnvValue(rawValue: string): string {
+  const trimmed = rawValue.trim();
+
+  if (trimmed.length >= 2) {
+    const first = trimmed[0];
+    const last = trimmed[trimmed.length - 1];
+
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      const inner = trimmed.slice(1, -1);
+
+      return first === '"'
+        ? inner.replace(/\\"/g, '"').replace(/\\\\/g, "\\")
+        : inner;
+    }
+  }
+
+  const inlineCommentIndex = trimmed.search(/\s+#/);
+
+  if (inlineCommentIndex >= 0) {
+    return trimmed.slice(0, inlineCommentIndex).trim();
+  }
+
+  return trimmed;
+}
+
+function formatEnvValue(value: string): string {
+  const sanitized = value.replace(/[\r\n]+/g, " ");
+
+  if (!sanitized) {
+    return "";
+  }
+
+  const needsQuotes =
+    sanitized !== sanitized.trim()
+    || sanitized.includes("#")
+    || sanitized.includes('"');
+
+  if (!needsQuotes) {
+    return sanitized;
+  }
+
+  const escaped = sanitized.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+
+  return `"${escaped}"`;
+}
+
+function sanitizeEnvKey(key: string): string {
+  return key.replace(/[\r\n=]+/g, "").trim();
+}
+
 export function parseEnvContent(content: string): EnvEntry[] {
   const entries: EnvEntry[] = [];
   let pendingLines: string[] = [];
@@ -31,10 +81,17 @@ export function parseEnvContent(content: string): EnvEntry[] {
       continue;
     }
 
-    const key = trimmed.slice(0, eqIndex).trim();
-    const value = trimmed.slice(eqIndex + 1).trim();
+    const key = sanitizeEnvKey(trimmed.slice(0, eqIndex));
 
-    const meaningfulComments = pendingLines.filter((line) => !isBannerOrDividerComment(line) && !line.startsWith("──"));
+    if (!key) {
+      continue;
+    }
+
+    const value = parseRawEnvValue(trimmed.slice(eqIndex + 1));
+
+    const meaningfulComments = pendingLines.filter(
+      (line) => !isBannerOrDividerComment(line) && !line.startsWith("──"),
+    );
     const lastDescriptiveComment = meaningfulComments.length > 0
       ? meaningfulComments[meaningfulComments.length - 1]
       : undefined;
@@ -55,15 +112,22 @@ export function serializeEnvEntries(entries: EnvEntry[]): string {
   const lines: string[] = [];
 
   for (const entry of entries) {
-    if (entry.leadingComments && entry.leadingComments.length > 0) {
-      for (const line of entry.leadingComments) {
-        lines.push(line ? `# ${line}` : "#");
-      }
-    } else if (entry.comment) {
-      lines.push(`# ${entry.comment}`);
+    const safeKey = sanitizeEnvKey(entry.key);
+
+    if (!safeKey) {
+      continue;
     }
 
-    lines.push(`${entry.key}=${entry.value}`);
+    if (entry.leadingComments && entry.leadingComments.length > 0) {
+      for (const line of entry.leadingComments) {
+        const cleanComment = line.replace(/[\r\n]+/g, " ");
+        lines.push(cleanComment ? `# ${cleanComment}` : "#");
+      }
+    } else if (entry.comment) {
+      lines.push(`# ${entry.comment.replace(/[\r\n]+/g, " ")}`);
+    }
+
+    lines.push(`${safeKey}=${formatEnvValue(entry.value)}`);
     lines.push("");
   }
 

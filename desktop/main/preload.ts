@@ -9,6 +9,8 @@ const api: CupiBotApi = {
   writeEnv: (variables) => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_WRITE_ENV, variables),
   getUiLanguage: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_GET_UI_LANGUAGE),
   setUiLanguage: (language) => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_SET_UI_LANGUAGE, language),
+  listGeminiModels: (apiKey, baseUrl) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_GEMINI_MODELS, apiKey, baseUrl),
   listJsonConfigs: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_JSON),
   readJson: (relativePath) => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_READ_JSON, relativePath),
   writeJson: (relativePath, content) =>

@@ -11,7 +11,10 @@ import { DelayCalculator } from "../domain/delay-calculator.js";
 import type { AiRuntimeManagerPort, Platform } from "../domain/types.js";
 import { ProfileClassifier } from "../infrastructure/ai/profile-classifier.js";
 import { createAiClient } from "../infrastructure/ai/providers/provider-factory.js";
-import { isAiConsultationError } from "../infrastructure/ai/ai-error.js";
+import {
+  AiConsultationError,
+  isAiConsultationError,
+} from "../infrastructure/ai/ai-error.js";
 import { registerShutdownHandler } from "../application/shutdown-coordinator.js";
 import { createChatSession } from "./create-sessions.js";
 import { createSwipePage } from "./create-pages.js";
@@ -26,7 +29,11 @@ export async function runSwipeSession(
   aiRuntime: AiRuntimeManagerPort,
   onProgress?: (progress: SwipeProgress) => void,
   signal?: AbortSignal,
-): Promise<{ reason: CupiBotExitReason; stats: SessionStatsWithBreakdown }> {
+): Promise<{
+  reason: CupiBotExitReason;
+  stats: SessionStatsWithBreakdown;
+  error?: AiConsultationError;
+}> {
   const aiConfig = loadAiConfig();
   const sessionConfig = buildSessionConfig(
     appConfig,
@@ -134,7 +141,7 @@ export async function runSwipeSession(
       statsTracker.finish();
       console.error(`[CupiBot] AI unavailable, ending session: ${error.message}`);
 
-      return { reason: "ai_unavailable", stats: statsTracker.fullSummary() };
+      return { reason: "ai_unavailable", stats: statsTracker.fullSummary(), error };
     }
 
     throw error;

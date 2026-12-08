@@ -182,7 +182,10 @@ export async function runCupiBot(options: RunCupiBotOptions): Promise<RunCupiBot
         durationMs: Date.now() - startedAt,
         stats: swipeResult.stats,
         error: swipeResult.reason === "ai_unavailable"
-          ? { code: "AiConsultationError", message: "AI unavailable during swipe session" }
+          ? formatAiFailure(
+            swipeResult.error ?? new AiConsultationError("swipe session", "AI unavailable"),
+            appConfig.ui.language,
+          )
           : undefined,
       };
     }

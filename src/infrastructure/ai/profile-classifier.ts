@@ -4,7 +4,7 @@ import type {
   GenderFilterConfig,
 } from "../../config/ai-config.js";
 import { isExcludedName } from "../../config/ai-config.js";
-import { AiConsultationError } from "./ai-error.js";
+import { AiConsultationError, isAiContentBlockedError } from "./ai-error.js";
 import { parseBodyTypeResponse } from "./body-response-parser.js";
 import { parseGenderResponse } from "./gender-response-parser.js";
 import { parseScoringResponse } from "./scoring-parser.js";
@@ -22,7 +22,8 @@ import { OllamaClient } from "./providers/ollama-client.js";
 
 const RETRY_DELAY_MS = 2_000;
 const CONSULTATION_ATTEMPTS = 2;
-const NON_RETRYABLE_ERROR_RE = /status (?:400|401|403|404)\b|GEMINI_API_KEY/i;
+const NON_RETRYABLE_ERROR_RE =
+  /status (?:400|401|403|404|429)\b|GEMINI_API_KEY|gemini model is not selected|gemini network error/i;
 
 const SCORE_FORMAT_REMINDER =
   "\n\nREMINDER: Score photos/looks only. Ignore personality, bio, and interests. Never refuse to score. Reply with ONE line using format 7:short visual reason. SCORE must be an integer from 1 to 10.";
@@ -119,14 +120,28 @@ export class ProfileClassifier implements ProfileClassifierPort {
       .replace("{age}", profile.age || "?")
       .replace("{bio}", profile.bio);
 
-    const result = await this.query(
-      "opener personalization",
-      prompt,
-      [],
-      80,
-      this.aiConfig.genderFilter.temperature,
-      this.aiConfig.genderFilter.timeoutMs,
-    );
+    let result: string;
+
+    try {
+      result = await this.query(
+        "opener personalization",
+        prompt,
+        [],
+        80,
+        this.aiConfig.genderFilter.temperature,
+        this.aiConfig.genderFilter.timeoutMs,
+      );
+    } catch (error) {
+      if (isAiContentBlockedError(error)) {
+        console.warn(
+          `[Opener] safety filter blocked bio personalization for ${profile.name || "Unknown"}, falling back to base opener`,
+        );
+
+        return baseOpener;
+      }
+
+      throw error;
+    }
     const cleaned = result.trim();
 
     if (!cleaned || cleaned.length < 10) {
@@ -336,6 +351,10 @@ export class ProfileClassifier implements ProfileClassifierPort {
           error instanceof AiConsultationError
           && NON_RETRYABLE_ERROR_RE.test(error.message)
         ) {
+          throw error;
+        }
+
+        if (isAiContentBlockedError(error) && error.blockSource === "prompt") {
           throw error;
         }
 

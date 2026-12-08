@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+import { ChatSession } from "../src/application/chat-session.js";
 import { SwipeSession } from "../src/application/swipe-session.js";
 import { StatsTracker } from "../src/application/stats-tracker.js";
 import { loadAiConfig } from "../src/config/ai-config.js";
-import { buildSessionConfig, loadAppConfig, type ResolvedAppConfig } from "../src/config/app-config.js";
-import type { AiClientPort, MatchHandlerPort, SwipePagePort } from "../src/domain/types.js";
-import { AiContentBlockedError } from "../src/infrastructure/ai/ai-error.js";
+import {
+  buildChatConfig,
+  buildChatSessionConfig,
+  buildSessionConfig,
+  loadAppConfig,
+  type ResolvedAppConfig,
+} from "../src/config/app-config.js";
+import type { AiClientPort, ChatPagePort, MatchHandlerPort, SwipePagePort } from "../src/domain/types.js";
+import { AiConsultationError, AiContentBlockedError } from "../src/infrastructure/ai/ai-error.js";
 import { ChatGenerator } from "../src/infrastructure/ai/chat-generator.js";
 import { ConversationAnalyzer } from "../src/infrastructure/ai/conversation-analyzer.js";
 import { ProfileClassifier } from "../src/infrastructure/ai/profile-classifier.js";
@@ -238,5 +245,94 @@ describe("ChatGenerator & ProfileClassifier over AiClientPort", () => {
       setDataDir(originalDir);
       removeTempDir(tempDir);
     }
+  });
+
+  it("does not amplify HTTP 429 across photo budgets and falls back on blocked bio in personalizeOpener", async () => {
+    const aiConfig = loadAiConfig();
+    let calls429 = 0;
+    const rateLimitedClient: AiClientPort = {
+      provider: "gemini",
+      generate: vi.fn(async () => {
+        calls429++;
+        throw new AiConsultationError("gender check", "gemini responded with status 429");
+      }),
+    };
+
+    const classifier429 = new ProfileClassifier(rateLimitedClient, "gemini-4-hydrogen", aiConfig);
+    await expect(
+      classifier429.classify({
+        name: "Ana",
+        age: "23",
+        bio: "praia",
+        raw: "Ana 23",
+        photos: ["p1", "p2", "p3", "p4"],
+      }),
+    ).rejects.toThrow(/status 429/);
+    expect(calls429).toBe(1);
+
+    const blockedOpenerClient: AiClientPort = {
+      provider: "gemini",
+      generate: vi.fn(async () => {
+        throw new AiContentBlockedError("opener personalization", "SAFETY", "prompt");
+      }),
+    };
+    const classifierOpener = new ProfileClassifier(blockedOpenerClient, "gemini-4-hydrogen", aiConfig);
+    const opener = await classifierOpener.personalizeOpener(
+      { name: "Sofia", age: "25", bio: "bio longa valida", raw: "Sofia 25", photos: [] },
+      "Hola, todo bien?",
+    );
+    expect(opener).toBe("Hola, todo bien?");
+  });
+
+  it("skips a single safety-blocked conversation in ChatSession without aborting the cycle", async () => {
+    const app = loadAppConfig();
+    const aiConfig = loadAiConfig();
+    const chatPage: ChatPagePort = {
+      navigateToMessages: vi.fn(async () => {}),
+      getConversationPreviews: vi.fn(async () => [
+        { name: "BlockedChat", platformId: "b1", index: 0 },
+        { name: "CleanChat", platformId: "c2", index: 1 },
+      ]),
+      getAllVisibleConversations: vi.fn(async () => []),
+      scrollConversationList: vi.fn(async () => {}),
+      openConversation: vi.fn(async () => {}),
+      getOpenConversationName: vi.fn(async () => ""),
+      readMessages: vi.fn(async () => [
+        { sender: "them" as const, content: "oi tudo bem?", timestamp: new Date() },
+      ]),
+      typeMessage: vi.fn(async () => true),
+      confirmSend: vi.fn(async () => true),
+      sendMessage: vi.fn(async () => true),
+      goBackToConversationList: vi.fn(async () => {}),
+    };
+
+    let call = 0;
+    const session = new ChatSession(
+      chatPage,
+      {
+        generateReply: vi.fn(async () => {
+          call++;
+          if (call === 1) {
+            throw new AiContentBlockedError("chat reply generation", "SAFETY");
+          }
+          return { message: "tudo otimo e ai?", unknownQuestions: [] };
+        }),
+      },
+      {
+        load: (_id, name) => ({ name, platformId: _id, messages: [] }),
+        save: () => {},
+        merge: (id, name, msgs) => ({ name, platformId: id, messages: msgs }),
+        listAll: () => [],
+        exportHistorical: () => {},
+      },
+      { loadKnownContext: () => [], logUnknownQuestion: () => {} },
+      { save: () => {}, loadAll: () => [], hasInstagram: () => false },
+      { save: () => {}, loadAll: () => [], isUnmatched: () => false },
+      { ...buildChatConfig(app), chatReplyAll: true, chatDryRun: false },
+      buildChatSessionConfig(aiConfig),
+    );
+
+    await expect(session.runCycle()).resolves.toBeUndefined();
+    expect(chatPage.confirmSend).toHaveBeenCalledTimes(1);
   });
 });

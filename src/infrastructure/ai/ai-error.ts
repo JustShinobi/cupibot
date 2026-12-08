@@ -13,7 +13,11 @@ export class AiConsultationError extends Error {
 }
 
 export class AiContentBlockedError extends AiConsultationError {
-  constructor(context: string, reason: string) {
+  constructor(
+    context: string,
+    reason: string,
+    public readonly blockSource: "prompt" | "response" = "response",
+  ) {
     super(context, `content blocked by safety filter (${reason})`);
     this.name = "AiContentBlockedError";
   }
@@ -93,10 +97,20 @@ function humanizeAiMessage(
   const lower = message.toLowerCase();
   const step = context ? ` (${context})` : "";
 
-  if (lower.includes("gemini_api_key") || lower.includes("gemini responded with status 401") || lower.includes("gemini responded with status 403")) {
+  if (
+    lower.includes("gemini_api_key")
+    || lower.includes("gemini responded with status 401")
+    || lower.includes("gemini responded with status 403")
+  ) {
     return language === "es"
       ? `clave GEMINI_API_KEY ausente o inválida${step} - configúrala en Variables .env`
       : `chave GEMINI_API_KEY ausente ou inválida${step} - configure-a em Variáveis .env`;
+  }
+
+  if (lower.includes("gemini_swipe_model") || lower.includes("gemini_chat_model") || lower.includes("gemini model is not selected")) {
+    return language === "es"
+      ? `modelo de Gemini no seleccionado${step} - carga los modelos y elige uno en Variables .env`
+      : `modelo do Gemini não selecionado${step} - carregue os modelos e escolha um em Variáveis .env`;
   }
 
   if (lower.includes("gemini responded with status 429")) {

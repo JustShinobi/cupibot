@@ -27,3 +27,4 @@ if [ ! -f ".env" ]; then
   cp ".env.example" ".env"
   echo "[setup] created .env from .env.example"
 fi
+chmod 600 ".env"

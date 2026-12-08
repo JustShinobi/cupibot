@@ -1,9 +1,18 @@
 import { DEFAULT_GEMINI_BASE_URL } from "../../../config/app-config.js";
-import type { AiClientPort, AiCompletionRequest } from "../../../domain/types.js";
+import type {
+  AiClientPort,
+  AiCompletionRequest,
+  GeminiThinkingLevel,
+} from "../../../domain/types.js";
 import { AiConsultationError, AiContentBlockedError } from "../ai-error.js";
+import {
+  normalizeGeminiModelName,
+  resolveGeminiGenerationConfig,
+} from "./gemini-models.js";
+
+export { normalizeGeminiModelName } from "./gemini-models.js";
 
 const DEFAULT_RETRY_BASE_DELAY_MS = 1_500;
-const MIN_GEMINI_OUTPUT_TOKENS = 16;
 
 const SAFETY_BLOCK_REASONS = new Set([
   "SAFETY",
@@ -54,13 +63,10 @@ interface GeminiErrorPayload {
 export interface GeminiClientOptions {
   apiKey: string;
   baseUrl?: string;
+  thinkingLevel?: GeminiThinkingLevel;
   maxRateLimitRetries?: number;
   retryBaseDelayMs?: number;
   fetchImpl?: typeof fetch;
-}
-
-export function normalizeGeminiModelName(model: string): string {
-  return model.trim().replace(/^models\//i, "");
 }
 
 export function parseInlineImage(raw: string): { mimeType: string; data: string } {
@@ -97,6 +103,7 @@ export class GeminiClient implements AiClientPort {
   readonly provider = "gemini" as const;
   private readonly apiKey: string;
   private readonly baseUrl: string;
+  private readonly thinkingLevel: GeminiThinkingLevel;
   private readonly maxRateLimitRetries: number;
   private readonly retryBaseDelayMs: number;
   private readonly fetchImpl: typeof fetch;
@@ -104,6 +111,7 @@ export class GeminiClient implements AiClientPort {
   constructor(options: GeminiClientOptions) {
     this.apiKey = options.apiKey.trim();
     this.baseUrl = (options.baseUrl ?? DEFAULT_GEMINI_BASE_URL).replace(/\/$/, "");
+    this.thinkingLevel = options.thinkingLevel ?? "default";
     this.maxRateLimitRetries = Math.max(0, options.maxRateLimitRetries ?? 3);
     this.retryBaseDelayMs = Math.max(10, options.retryBaseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS);
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
@@ -118,6 +126,14 @@ export class GeminiClient implements AiClientPort {
     }
 
     const modelName = normalizeGeminiModelName(request.model);
+
+    if (!modelName) {
+      throw new AiConsultationError(
+        request.context,
+        "gemini model is not selected - choose GEMINI_SWIPE_MODEL / GEMINI_CHAT_MODEL in .env",
+      );
+    }
+
     const url = `${this.baseUrl}/models/${encodeURIComponent(modelName)}:generateContent`;
     const body = this.buildRequestBody(modelName, request);
 
@@ -161,9 +177,10 @@ export class GeminiClient implements AiClientPort {
           throw error;
         }
 
+        const rawMsg = error instanceof Error ? error.message : String(error);
         throw new AiConsultationError(
           request.context,
-          this.redactSecret(error instanceof Error ? error.message : String(error)),
+          `gemini network error: ${this.redactSecret(rawMsg)}`,
         );
       } finally {
         clearTimeout(timeout);
@@ -187,25 +204,21 @@ export class GeminiClient implements AiClientPort {
 
     parts.push({ text: request.prompt });
 
-    const generationConfig: Record<string, unknown> = {
-      temperature: request.temperature,
-      maxOutputTokens: Math.max(request.maxOutputTokens, MIN_GEMINI_OUTPUT_TOKENS),
-    };
-
-    if (/^gemini-2\.5/i.test(modelName)) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
-
     return {
       contents: [{ role: "user", parts }],
       safetySettings: GEMINI_SAFETY_SETTINGS,
-      generationConfig,
+      generationConfig: resolveGeminiGenerationConfig(
+        modelName,
+        request.maxOutputTokens,
+        request.temperature,
+        this.thinkingLevel,
+      ),
     };
   }
 
   private extractText(data: GeminiGenerateContentResponse, context: string): string {
     if (data.promptFeedback?.blockReason) {
-      throw new AiContentBlockedError(context, data.promptFeedback.blockReason);
+      throw new AiContentBlockedError(context, data.promptFeedback.blockReason, "prompt");
     }
 
     const candidate = data.candidates?.[0];
@@ -215,7 +228,7 @@ export class GeminiClient implements AiClientPort {
     }
 
     if (candidate.finishReason && SAFETY_BLOCK_REASONS.has(candidate.finishReason)) {
-      throw new AiContentBlockedError(context, candidate.finishReason);
+      throw new AiContentBlockedError(context, candidate.finishReason, "response");
     }
 
     const text = (candidate.content?.parts ?? [])

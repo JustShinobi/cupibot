@@ -12,7 +12,7 @@ import type {
   UnmatchStorePort,
 } from "../domain/types.js";
 import { detectUnmatches } from "./unmatch-detector.js";
-import { isAiConsultationError } from "../infrastructure/ai/ai-error.js";
+import { isAiConsultationError, isAiContentBlockedError } from "../infrastructure/ai/ai-error.js";
 
 const INSTAGRAM_PATTERN =
   /(?:@([a-zA-Z0-9_.]{1,30})\b)|(?:instagram\.com\/([a-zA-Z0-9_.]{1,30}))|(?:(?:insta|ig)\s*(?:é|:)\s*@?([a-zA-Z0-9_.]{1,30}))/i;
@@ -121,13 +121,17 @@ export class ChatSession implements ChatBreakPort {
             }
           }
         } catch (error) {
-          if (isAiConsultationError(error)) {
+          if (isAiContentBlockedError(error)) {
+            console.warn(
+              `[Chat] ${preview.name}: conversation skipped due to safety filter (${error.message})`,
+            );
+          } else if (isAiConsultationError(error)) {
             throw error;
+          } else {
+            console.error(
+              `[Chat] ${preview.name}: ${error instanceof Error ? error.message : error}`,
+            );
           }
-
-          console.error(
-            `[Chat] ${preview.name}: ${error instanceof Error ? error.message : error}`,
-          );
         }
 
         await this.chatPage.goBackToConversationList();

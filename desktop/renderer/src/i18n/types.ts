@@ -55,6 +55,7 @@ export interface Translations {
     pending: string;
     geminiReady: string;
     geminiMissingKey: string;
+    geminiMissingModel: string;
     executionModeTitle: string;
     running: string;
     runButton: string;
@@ -122,8 +123,23 @@ export interface Translations {
     geminiOptionDesc: string;
     geminiApiKeyLabel: string;
     geminiApiKeyHint: string;
+    loadModelsButton: string;
+    loadingModelsButton: string;
+    modelsLoadedStatus: (count: number) => string;
+    selectModelPlaceholder: string;
+    enterKeyToLoadModels: string;
     geminiSwipeModelLabel: string;
     geminiChatModelLabel: string;
+    geminiThinkingLevelLabel: string;
+    geminiThinkingLevelHint: string;
+    thinkingLevels: {
+      default: string;
+      minimal: string;
+      low: string;
+      medium: string;
+      high: string;
+      xhigh: string;
+    };
     allVariablesTitle: string;
     keyLabel: string;
     valueLabel: string;

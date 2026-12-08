@@ -1,6 +1,6 @@
 import type { Platform } from "../domain/types.js";
 import { setDataDir } from "../config/data-dir.js";
-import { reloadEnv } from "../config/env.js";
+import { reloadEnv, resolveUiLanguage } from "../config/env.js";
 import { BrowserManager } from "../infrastructure/browser/browser-manager.js";
 import {
   BootstrapError,
@@ -96,10 +96,11 @@ export async function runBrowserLogin(
 
     const swipePage = createSwipePage(platform, page);
 
+    const finishBtn = resolveUiLanguage() === "es" ? "Listo" : "Concluir";
     console.log(`[CupiBot] opening ${platform} for manual login`);
     await swipePage.navigate();
     console.log("[CupiBot] log in manually in the browser window");
-    console.log("[CupiBot] press Listo in the app when you finish");
+    console.log(`[CupiBot] press ${finishBtn} in the app when you finish`);
 
     await waitForAbort(signal);
 

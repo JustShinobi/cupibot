@@ -6,6 +6,22 @@ export type AiProviderId = "ollama" | "gemini";
 
 export type UiLanguage = "pt-BR" | "es";
 
+export type GeminiThinkingLevel =
+  | "default"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh";
+
+export interface GeminiModelOption {
+  id: string;
+  displayName: string;
+  description?: string;
+  thinking: boolean;
+  supportedThinkingLevels: GeminiThinkingLevel[];
+}
+
 export interface AiCompletionRequest {
   context: string;
   model: string;

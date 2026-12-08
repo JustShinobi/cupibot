@@ -12,7 +12,9 @@ import {
   serializeEnvEntries,
   upsertEnvEntry,
 } from "../../../src/config/env-file.js";
-import type { UiLanguage } from "../../../src/domain/types.js";
+import type { GeminiModelOption, UiLanguage } from "../../../src/domain/types.js";
+import { formatAiFailure } from "../../../src/infrastructure/ai/ai-error.js";
+import { listGeminiModels } from "../../../src/infrastructure/ai/providers/gemini-models.js";
 import type { ConfigJsonFile, EnvVariable } from "../../shared/ipc.js";
 import { assertAllowedRelativePath } from "../../shared/path-safety.js";
 import { ensureDataDir, getCupiBotDataDir, resolveDataFile } from "../data-path.js";
@@ -62,6 +64,10 @@ function applyDataDir(): void {
 
 function writePrivateEnvFile(filePath: string, content: string): void {
   fs.writeFileSync(filePath, content, { encoding: "utf-8", mode: 0o600 });
+
+  if (process.platform !== "win32") {
+    fs.chmodSync(filePath, 0o600);
+  }
 }
 
 function copyExampleIfMissing(examplePath: string, targetPath: string): void {
@@ -161,6 +167,19 @@ export class ConfigService {
     this.writeEnv(updated);
   }
 
+  async listGeminiModels(apiKey: string, baseUrl?: string): Promise<GeminiModelOption[]> {
+    applyDataDir();
+
+    try {
+      return await listGeminiModels({
+        apiKey,
+        baseUrl: baseUrl?.trim() || undefined,
+      });
+    } catch (error) {
+      throw new Error(formatAiFailure(error, resolveUiLanguage()).message);
+    }
+  }
+
   listJsonConfigs(): ConfigJsonFile[] {
     applyDataDir();
 
@@ -204,6 +223,17 @@ export class ConfigService {
           uiLang === "es"
             ? "GEMINI_API_KEY es obligatoria cuando AI_PROVIDER=gemini"
             : "GEMINI_API_KEY é obrigatória quando AI_PROVIDER=gemini",
+        );
+      }
+
+      if (
+        appConfig.ai.provider === "gemini"
+        && (!appConfig.gemini.swipeModel || !appConfig.gemini.chatModel)
+      ) {
+        errors.push(
+          uiLang === "es"
+            ? "Selecciona GEMINI_SWIPE_MODEL y GEMINI_CHAT_MODEL cargando los modelos de la API"
+            : "Selecione GEMINI_SWIPE_MODEL e GEMINI_CHAT_MODEL carregando os modelos da API",
         );
       }
     } catch (error) {

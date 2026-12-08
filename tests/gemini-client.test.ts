@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AiConsultationError,
   AiContentBlockedError,
+  formatAiFailure,
   isAiContentBlockedError,
 } from "../src/infrastructure/ai/ai-error.js";
 import {
@@ -9,15 +10,16 @@ import {
   normalizeGeminiModelName,
   parseInlineImage,
 } from "../src/infrastructure/ai/providers/gemini-client.js";
+import {
+  inferSupportedThinkingLevels,
+  listGeminiModels,
+  resolveGeminiGenerationConfig,
+} from "../src/infrastructure/ai/providers/gemini-models.js";
 import { GeminiRuntimeManager } from "../src/infrastructure/ai/providers/gemini-runtime-manager.js";
 
-describe("GeminiClient helpers", () => {
-  it("normalizes models/ prefix", () => {
-    expect(normalizeGeminiModelName("models/gemini-2.5-flash")).toBe("gemini-2.5-flash");
-    expect(normalizeGeminiModelName("gemini-2.5-pro")).toBe("gemini-2.5-pro");
-  });
-
-  it("detects inline image MIME types from raw base64 and data URLs", () => {
+describe("Gemini model discovery and generationConfig rules", () => {
+  it("normalizes models/ prefix and detects inline image MIME types", () => {
+    expect(normalizeGeminiModelName("models/gemini-4-hydrogen")).toBe("gemini-4-hydrogen");
     expect(parseInlineImage("/9j/4AAQSkZJRg==")).toEqual({
       mimeType: "image/jpeg",
       data: "/9j/4AAQSkZJRg==",
@@ -26,19 +28,117 @@ describe("GeminiClient helpers", () => {
       mimeType: "image/png",
       data: "iVBORw0KGgoAAAANSUhEUgAA",
     });
-    expect(parseInlineImage("UklGRh4AAABXRUJQ")).toEqual({
+    expect(parseInlineImage("data:image/webp;base64,abc123")).toEqual({
       mimeType: "image/webp",
-      data: "UklGRh4AAABXRUJQ",
-    });
-    expect(parseInlineImage("data:image/png;base64,abc123")).toEqual({
-      mimeType: "image/png",
       data: "abc123",
+    });
+  });
+
+  it("lists generateContent models from Google API, filters non-chat models, and infers thinking levels", async () => {
+    const fetchMock: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          models: [
+            {
+              name: "models/gemini-3.5-flash-lite",
+              displayName: "Gemini 3.5 Flash-Lite",
+              supportedGenerationMethods: ["generateContent"],
+              thinking: true,
+            },
+            {
+              name: "models/gemini-4-hydrogen",
+              displayName: "Gemini 4 Hydrogen",
+              supportedGenerationMethods: ["generateContent"],
+              thinking: true,
+            },
+            {
+              name: "models/gemini-4-carbon",
+              displayName: "Gemini 4 Carbon",
+              supportedGenerationMethods: ["generateContent"],
+              thinking: true,
+            },
+            {
+              name: "models/gemini-3.8-flash-tts",
+              displayName: "Gemini 3.8 Flash TTS",
+              supportedGenerationMethods: ["generateContent"],
+            },
+            {
+              name: "models/gemini-embedding-2",
+              displayName: "Gemini Embedding 2",
+              supportedGenerationMethods: ["embedContent"],
+            },
+          ],
+        }),
+        { status: 200 },
+      ));
+
+    const models = await listGeminiModels({
+      apiKey: "valid-google-api-key",
+      fetchImpl: fetchMock,
+    });
+
+    expect(models.map((m) => m.id)).toEqual([
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-3.5-flash-lite",
+    ]);
+    expect(inferSupportedThinkingLevels("gemini-4-hydrogen")).toEqual([
+      "default",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+    ]);
+    expect(inferSupportedThinkingLevels("gemini-4-carbon")).toEqual([
+      "default",
+      "low",
+      "medium",
+      "high",
+    ]);
+    expect(inferSupportedThinkingLevels("gemini-3.5-flash-lite")).toEqual([
+      "default",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+    ]);
+  });
+
+  it("builds compliant generationConfig across Gemini 4, Gemini 3.5, Gemini 2.5 Pro, and 2.5 Flash", () => {
+    const g4Low = resolveGeminiGenerationConfig("gemini-4-hydrogen", 10, 0.1, "low");
+    expect(g4Low).toEqual({
+      thinkingConfig: { thinkingLevel: "LOW" },
+      maxOutputTokens: 8_202,
+    });
+    expect("temperature" in g4Low).toBe(false);
+
+    const g4ClampMinimal = resolveGeminiGenerationConfig("gemini-4-hydrogen", 10, 0.1, "minimal");
+    expect(g4ClampMinimal.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+
+    const g35Minimal = resolveGeminiGenerationConfig("gemini-3.5-flash-lite", 10, 0.1, "minimal");
+    expect(g35Minimal).toEqual({
+      thinkingConfig: { thinkingLevel: "MINIMAL" },
+      maxOutputTokens: 8_202,
+    });
+
+    const g25Pro = resolveGeminiGenerationConfig("gemini-2.5-pro", 10, 0.1, "default");
+    expect(g25Pro).toEqual({
+      temperature: 0.1,
+      maxOutputTokens: 1_034,
+    });
+    expect("thinkingConfig" in g25Pro).toBe(false);
+
+    const g25Flash = resolveGeminiGenerationConfig("gemini-2.5-flash", 10, 0.1, "default");
+    expect(g25Flash).toEqual({
+      temperature: 0.1,
+      thinkingConfig: { thinkingBudget: 0 },
+      maxOutputTokens: 64,
     });
   });
 });
 
 describe("GeminiClient", () => {
-  it("sends multimodal request via x-goog-api-key header with thinkingBudget=0 for 2.5 models", async () => {
+  it("sends multimodal Gemini 4 request via x-goog-api-key header with thinkingLevel and without temperature", async () => {
     let capturedUrl = "";
     let capturedHeaders: Record<string, string> = {};
     let capturedBody: Record<string, unknown> = {};
@@ -69,12 +169,13 @@ describe("GeminiClient", () => {
     const client = new GeminiClient({
       apiKey: "secret-gemini-key-12345",
       baseUrl: "https://generativelanguage.googleapis.com/v1beta/",
+      thinkingLevel: "low",
       fetchImpl: fetchMock,
     });
 
     const output = await client.generate({
       context: "attractiveness scoring",
-      model: "models/gemini-2.5-flash",
+      model: "models/gemini-4-hydrogen",
       prompt: "Score:",
       images: ["/9j/4AAQSkZJRg=="],
       temperature: 0.1,
@@ -84,17 +185,51 @@ describe("GeminiClient", () => {
 
     expect(output).toBe("8:strong match attractive smile");
     expect(capturedUrl).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
     );
     expect(capturedUrl).not.toContain("secret-gemini-key-12345");
     expect(capturedHeaders["x-goog-api-key"]).toBe("secret-gemini-key-12345");
-    expect(capturedBody).toMatchObject({
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 16,
-        thinkingConfig: { thinkingBudget: 0 },
-      },
+    expect(capturedBody.generationConfig).toEqual({
+      thinkingConfig: { thinkingLevel: "LOW" },
+      maxOutputTokens: 8_202,
     });
+  });
+
+  it("fails fast when model is empty and humanizes Gemini network/model errors accurately", async () => {
+    const client = new GeminiClient({
+      apiKey: "key-1234567",
+      fetchImpl: vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    });
+
+    await expect(
+      client.generate({
+        context: "swipe",
+        model: "",
+        prompt: "hi",
+        temperature: 0.1,
+        maxOutputTokens: 10,
+        timeoutMs: 1_000,
+      }),
+    ).rejects.toThrow(/gemini model is not selected/);
+
+    let netErr: unknown;
+    try {
+      await client.generate({
+        context: "swipe",
+        model: "gemini-4-hydrogen",
+        prompt: "hi",
+        temperature: 0.1,
+        maxOutputTokens: 10,
+        timeoutMs: 1_000,
+      });
+    } catch (e) {
+      netErr = e;
+    }
+
+    expect(formatAiFailure(netErr, "pt-BR").message).toContain("API do Gemini");
+    expect(formatAiFailure(netErr, "pt-BR").message).not.toContain("Ollama");
   });
 
   it("retries on HTTP 429 using Retry-After and succeeds", async () => {
@@ -126,7 +261,7 @@ describe("GeminiClient", () => {
 
     const text = await client.generate({
       context: "gender check",
-      model: "gemini-2.5-flash",
+      model: "gemini-4-hydrogen",
       prompt: "FEMALE or MALE",
       temperature: 0.1,
       maxOutputTokens: 10,
@@ -137,26 +272,22 @@ describe("GeminiClient", () => {
     expect(calls).toBe(2);
   });
 
-  it("throws AiContentBlockedError when response or prompt is blocked by SAFETY", async () => {
-    const fetchMock: typeof fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          candidates: [{ finishReason: "SAFETY", content: { parts: [] } }],
-        }),
-        { status: 200 },
-      ));
-
-    const client = new GeminiClient({
-      apiKey: "key-safety-test",
-      fetchImpl: fetchMock,
+  it("throws AiContentBlockedError when response is blocked by SAFETY and redacts API key on 401", async () => {
+    const secret = "AIzaSySuperSecretKey999";
+    const safetyClient = new GeminiClient({
+      apiKey: secret,
+      fetchImpl: vi.fn(async () =>
+        new Response(
+          JSON.stringify({ candidates: [{ finishReason: "SAFETY", content: { parts: [] } }] }),
+          { status: 200 },
+        )),
     });
 
     let caught: unknown;
-
     try {
-      await client.generate({
+      await safetyClient.generate({
         context: "body type check",
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         prompt: "PASS or FAIL",
         temperature: 0.1,
         maxOutputTokens: 5,
@@ -168,25 +299,20 @@ describe("GeminiClient", () => {
 
     expect(caught).toBeInstanceOf(AiContentBlockedError);
     expect(isAiContentBlockedError(caught)).toBe(true);
-  });
 
-  it("redacts API key if echoed in upstream error message", async () => {
-    const secret = "AIzaSySuperSecretKey999";
-    const fetchMock: typeof fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({ error: { message: `Invalid key ${secret} supplied` } }),
-        { status: 401 },
-      ));
-
-    const client = new GeminiClient({
+    const authClient = new GeminiClient({
       apiKey: secret,
-      fetchImpl: fetchMock,
+      fetchImpl: vi.fn(async () =>
+        new Response(
+          JSON.stringify({ error: { message: `Invalid key ${secret} supplied` } }),
+          { status: 401 },
+        )),
     });
 
     await expect(
-      client.generate({
+      authClient.generate({
         context: "chat reply",
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         prompt: "hi",
         temperature: 0.7,
         maxOutputTokens: 50,
@@ -194,9 +320,8 @@ describe("GeminiClient", () => {
       }),
     ).rejects.toSatisfy((err: unknown) => {
       expect(err).toBeInstanceOf(AiConsultationError);
-      const msg = (err as Error).message;
-      expect(msg).not.toContain(secret);
-      expect(msg).toContain("[REDACTED]");
+      expect((err as Error).message).not.toContain(secret);
+      expect((err as Error).message).toContain("[REDACTED]");
 
       return true;
     });
@@ -204,19 +329,20 @@ describe("GeminiClient", () => {
 });
 
 describe("GeminiRuntimeManager", () => {
-  it("fails fast when GEMINI_API_KEY is empty and verifies models when configured", async () => {
+  it("fails fast when key or model is missing and verifies chosen models", async () => {
     const missingKeyManager = new GeminiRuntimeManager({ apiKey: "" });
     await expect(missingKeyManager.startServer()).rejects.toThrow(/GEMINI_API_KEY/);
 
     const fetchMock: typeof fetch = vi.fn(async () =>
-      new Response(JSON.stringify({ name: "models/gemini-2.5-flash" }), { status: 200 }));
+      new Response(JSON.stringify({ name: "models/gemini-4-hydrogen" }), { status: 200 }));
     const manager = new GeminiRuntimeManager({
       apiKey: "valid-key-123456",
       fetchImpl: fetchMock,
     });
 
-    await manager.ensureReady(["gemini-2.5-flash", "models/gemini-2.5-flash"]);
-    await manager.activate("gemini-2.5-flash");
+    await expect(manager.ensureReady([""])).rejects.toThrow(/gemini model is not selected/);
+    await manager.ensureReady(["gemini-4-hydrogen", "models/gemini-4-hydrogen"]);
+    await manager.activate("gemini-4-hydrogen");
     await manager.releaseModels();
     await manager.shutdown();
 

@@ -2,6 +2,7 @@ import type {
   AiProviderId,
   ChatConfig,
   ChatSessionConfig,
+  GeminiThinkingLevel,
   Platform,
   SessionConfig,
   UiLanguage,
@@ -25,7 +26,15 @@ export type AppMode =
   | "tinder-analisis";
 
 export const DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+
+export const GEMINI_THINKING_LEVELS: readonly GeminiThinkingLevel[] = [
+  "default",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+] as const;
 
 export interface ResolvedAppConfig {
   ui: { language: UiLanguage };
@@ -41,6 +50,7 @@ export interface ResolvedAppConfig {
     baseUrl: string;
     swipeModel: string;
     chatModel: string;
+    thinkingLevel: GeminiThinkingLevel;
     maxRateLimitRetries: number;
   };
   swipe: {
@@ -88,8 +98,13 @@ export function loadAppConfig(): ResolvedAppConfig {
       envString("GEMINI_BASE_URL", DEFAULT_GEMINI_BASE_URL),
       DEFAULT_GEMINI_BASE_URL,
     ),
-    swipeModel: envString("GEMINI_SWIPE_MODEL", DEFAULT_GEMINI_MODEL),
-    chatModel: envString("GEMINI_CHAT_MODEL", DEFAULT_GEMINI_MODEL),
+    swipeModel: envString("GEMINI_SWIPE_MODEL", "").trim(),
+    chatModel: envString("GEMINI_CHAT_MODEL", "").trim(),
+    thinkingLevel: envOneOf(
+      "GEMINI_THINKING_LEVEL",
+      GEMINI_THINKING_LEVELS,
+      "default",
+    ),
     maxRateLimitRetries: Math.max(0, envInt("GEMINI_MAX_RETRIES", 3)),
   };
 

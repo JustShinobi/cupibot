@@ -41,20 +41,24 @@ describe("app mode helpers", () => {
     expect(modeLabel("tinder-analisis", "es")).toBe("Tinder Análisis");
   });
 
-  it("skips local Ollama requirement when AI_PROVIDER is gemini", () => {
+  it("skips local Ollama requirement when AI_PROVIDER is gemini and has no hardcoded default Gemini model", () => {
     const ollamaApp = loadAppConfig();
+    expect(ollamaApp.gemini.swipeModel).toBe("");
+    expect(ollamaApp.gemini.chatModel).toBe("");
+    expect(ollamaApp.gemini.thinkingLevel).toBe("default");
+
     const geminiApp: ResolvedAppConfig = {
       ...ollamaApp,
       ai: {
         provider: "gemini",
-        swipeModel: "gemini-2.5-flash",
-        chatModel: "gemini-2.5-flash",
+        swipeModel: "gemini-4-hydrogen",
+        chatModel: "gemini-4-hydrogen",
       },
     };
 
     expect(modeNeedsOllama("tinder-swipe", ollamaApp)).toBe(true);
     expect(modeNeedsOllama("tinder-swipe", geminiApp)).toBe(false);
-    expect(modelsForMode("tinder-swipe-chat", geminiApp)).toEqual(["gemini-2.5-flash"]);
+    expect(modelsForMode("tinder-swipe-chat", geminiApp)).toEqual(["gemini-4-hydrogen"]);
   });
 });
 
