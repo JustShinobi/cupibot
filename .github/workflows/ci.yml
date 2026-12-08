@@ -92,21 +92,23 @@ jobs:
         if: matrix.platform == 'mac'
         run: sudo mdutil -a -i off || true
 
-      - name: Package ${{ matrix.platform }} installer
+      - name: Package macOS installer
+        if: matrix.platform == 'mac'
+        shell: bash
         run: |
-          if [ "${{ matrix.platform }}" = "mac" ]; then
-            for attempt in 1 2 3; do
-              rm -rf release/*.dmg
-              if npx electron-builder --mac --config electron-builder.yml --publish never; then
-                exit 0
-              fi
-              echo "macOS DMG build attempt ${attempt} hit transient hdiutil busy error; retrying in 10s..."
-              sleep 10
-            done
-            exit 1
-          else
-            npx electron-builder --${{ matrix.platform }} --config electron-builder.yml --publish never
-          fi
+          for attempt in 1 2 3; do
+            rm -rf release/*.dmg
+            if npx electron-builder --mac --config electron-builder.yml --publish never; then
+              exit 0
+            fi
+            echo "macOS DMG build attempt ${attempt} hit transient hdiutil busy error; retrying in 10s..."
+            sleep 10
+          done
+          exit 1
+
+      - name: Package ${{ matrix.platform }} installer
+        if: matrix.platform != 'mac'
+        run: npx electron-builder --${{ matrix.platform }} --config electron-builder.yml --publish never
 
       - name: Upload ${{ matrix.artifact }}
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
