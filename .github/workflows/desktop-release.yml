@@ -2,12 +2,18 @@ name: Desktop Release
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing vX.Y.Z tag to publish/update (leave empty for build-only)"
+        required: false
+        default: ""
+        type: string
   push:
     tags:
       - "v*"
 
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: "desktop-release-${{ (inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag)) || github.ref }}"
   cancel-in-progress: false
 
 permissions:
@@ -20,20 +26,25 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: "${{ (inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag)) || github.ref }}"
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: npm
       - name: Verify release tag matches package.json version
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Invalid semver release tag: ${TAG}"
+            exit 1
+          fi
           PKG_TAG="v$(node -p "require('./package.json').version")"
           if [ "$PKG_TAG" != "$TAG" ]; then
-            echo "Tag mismatch: package.json=${PKG_TAG} but git tag=${TAG}"
+            echo "Tag mismatch: package.json=${PKG_TAG} but release tag=${TAG}"
             exit 1
           fi
       - run: npm ci --legacy-peer-deps
@@ -53,9 +64,6 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             artifact: cupibot-linux
-          - os: macos-latest
-            platform: mac
-            artifact: cupibot-mac
           - os: windows-latest
             platform: win
             artifact: cupibot-win
@@ -63,6 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: "${{ (inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag)) || github.ref }}"
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
@@ -77,13 +86,39 @@ jobs:
           name: ${{ matrix.artifact }}
           path: |
             release/*.AppImage
-            release/*.dmg
             release/*.exe
           if-no-files-found: error
 
+  build-mac:
+    needs: test
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: "${{ (inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag)) || github.ref }}"
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run setup
+      - run: npm run desktop:build
+      - run: npx electron-builder --mac --config electron-builder.yml --publish never
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: cupibot-mac
+          path: |
+            release/*.dmg
+          if-no-files-found: error
+
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    needs:
+      - build
+      - build-mac
+    if: "${{ !cancelled() && needs.build.result == 'success' && (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') }}"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -98,10 +133,15 @@ jobs:
       - name: Publish GitHub Release Atomically
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Invalid semver release tag: ${TAG}"
+            exit 1
+          fi
 
           mapfile -t BINARIES < <(find release-artifacts -maxdepth 2 -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*.exe' \) | sort)
           if [ "${#BINARIES[@]}" -eq 0 ]; then
@@ -125,6 +165,32 @@ jobs:
           echo "release files:"
           printf '  - %s\n' "${FILES[@]}"
 
+          is_prerelease=false
+          if [[ "$TAG" == *-* ]]; then
+            is_prerelease=true
+          fi
+
+          current_latest="$(gh release view --repo "$REPO" --json tagName --jq '.tagName' 2>/dev/null || true)"
+          make_latest=false
+          if [ "$is_prerelease" = false ]; then
+            if [ -z "$current_latest" ] || CURRENT_LATEST="$current_latest" TARGET_TAG="$TAG" node -e '
+              const parse = (raw) => {
+                const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec((raw || "").trim());
+                return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+              };
+              const cur = parse(process.env.CURRENT_LATEST);
+              const tgt = parse(process.env.TARGET_TAG);
+              if (!cur || !tgt) process.exit(0);
+              for (let i = 0; i < 3; i++) {
+                if (tgt[i] > cur[i]) process.exit(0);
+                if (tgt[i] < cur[i]) process.exit(1);
+              }
+              process.exit(0);
+            '; then
+              make_latest=true
+            fi
+          fi
+
           attempt=1
           max_attempts=8
           wait_seconds=90
@@ -137,16 +203,26 @@ jobs:
               if gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$REPO"; then
                 uploaded=true
               fi
-            elif gh release create "$TAG" "${FILES[@]}" \
-              --draft \
-              --title "CupiBot ${TAG}" \
-              --generate-notes \
-              --repo "$REPO"; then
-              uploaded=true
+            else
+              create_flags=(--verify-tag --draft --title "CupiBot ${TAG}" --generate-notes --repo "$REPO")
+              if [ "$is_prerelease" = true ]; then
+                create_flags+=(--prerelease)
+              fi
+              if gh release create "$TAG" "${FILES[@]}" "${create_flags[@]}"; then
+                uploaded=true
+              fi
             fi
 
             if [ "$uploaded" = true ]; then
-              if gh release edit "$TAG" --draft=false --latest --repo "$REPO"; then
+              edit_flags=(--draft=false --repo "$REPO")
+              if [ "$is_prerelease" = true ]; then
+                edit_flags+=(--prerelease --latest=false)
+              elif [ "$make_latest" = true ]; then
+                edit_flags+=(--latest)
+              else
+                edit_flags+=(--latest=false)
+              fi
+              if gh release edit "$TAG" "${edit_flags[@]}"; then
                 echo "release published atomically"
                 exit 0
               fi
