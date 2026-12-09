@@ -1,6 +1,6 @@
 {
   "name": "cupibot",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "CupiBot - Tinder and Bumble automation with AI filtering and chat",
   "main": "./out/main/index.js",
   "scripts": {
