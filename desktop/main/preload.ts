@@ -15,6 +15,8 @@ const api: CupiBotApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_OPENAI_MODELS, apiKey, baseUrl),
   listJsonConfigs: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_LIST_JSON),
   readJson: (relativePath) => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_READ_JSON, relativePath),
+  readExampleJson: (relativePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONFIG_READ_EXAMPLE_JSON, relativePath),
   writeJson: (relativePath, content) =>
     ipcRenderer.invoke(IPC_CHANNELS.CONFIG_WRITE_JSON, relativePath, content),
   validateConfig: () => ipcRenderer.invoke(IPC_CHANNELS.CONFIG_VALIDATE),

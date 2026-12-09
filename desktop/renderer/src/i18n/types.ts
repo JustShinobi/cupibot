@@ -119,6 +119,10 @@ export interface Translations {
   preferences: {
     title: string;
     subtitle: string;
+    loadDefaultTemplate: string;
+    defaultTemplateLoaded: string;
+    languageMismatchNotice: (pinnedLanguageLabel: string) => string;
+    syncWithUiLanguage: string;
     tabs: {
       filters: string;
       excludedNames: string;
@@ -189,6 +193,7 @@ export interface Translations {
       nameLabel: string;
       ageLabel: string;
       bioLabel: string;
+      defaultSampleBio: string;
       photoLabel: string;
       uploadPhoto: string;
       clearPhoto: string;

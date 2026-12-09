@@ -1,5 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  canonicalAiLanguageFolder,
+  normalizeAiLanguageFolder,
+  type CanonicalAiLanguageFolder,
+} from "../domain/ai-language.js";
 import type { PersonalContextEntry, UiLanguage } from "../domain/types.js";
 import { resolveDataPath } from "./data-dir.js";
 import { envBool, envInt, envString, resolveUiLanguage } from "./env.js";
@@ -9,32 +14,12 @@ const DEFAULT_BEAUTY_MIN_SCORE = 6;
 
 export function canonicalAiLanguageForUi(
   uiLanguage: UiLanguage = resolveUiLanguage(),
-): "portugues" | "espanol" | "english" {
-  if (uiLanguage === "es") return "espanol";
-  if (uiLanguage === "en") return "english";
-  return "portugues";
+): CanonicalAiLanguageFolder {
+  return canonicalAiLanguageFolder(uiLanguage);
 }
 
 export function normalizeAiLanguageKey(rawValue: string): string {
-  const cleaned = rawValue.trim().toLowerCase();
-
-  if (!cleaned || cleaned === "auto") {
-    return canonicalAiLanguageForUi();
-  }
-
-  if (cleaned === "pt" || cleaned === "pt-br" || cleaned === "pt_br" || cleaned === "português") {
-    return "portugues";
-  }
-
-  if (cleaned === "es" || cleaned.startsWith("es-") || cleaned === "español") {
-    return "espanol";
-  }
-
-  if (cleaned === "en" || cleaned.startsWith("en-")) {
-    return "english";
-  }
-
-  return cleaned;
+  return normalizeAiLanguageFolder(rawValue, resolveUiLanguage());
 }
 
 export function resolveAiLanguage(overrideRaw?: string): string {
@@ -63,7 +48,9 @@ export function resolveActiveAiLanguageFolder(): string {
   }
 
   if (!rawSetting || rawSetting === "auto") {
-    for (const candidate of ["espanol", "portugues", "english"] as const) {
+    const preferred = canonicalAiLanguageForUi();
+    const candidates = [...new Set([preferred, "portugues", "english", "espanol"] as const)];
+    for (const candidate of candidates) {
       if (fs.existsSync(path.join(baseDir, candidate))) {
         return candidate;
       }

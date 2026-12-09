@@ -8,6 +8,12 @@ import { resolveDataPath } from "../../config/data-dir.js";
 
 const CONTEXT_DIR = "context";
 const RUNTIME_FILE = "runtime-context.json";
+const TEMPLATE_BRACKET_RE = /\[[^\]]{2,40}\]/;
+const DEFAULT_HANDLE_PLACEHOLDER_RE = /@?(?:seu_usuario|tu_usuario|your_handle)\b/i;
+
+export function hasUneditedTemplatePlaceholder(text: string): boolean {
+  return TEMPLATE_BRACKET_RE.test(text) || DEFAULT_HANDLE_PLACEHOLDER_RE.test(text);
+}
 
 export class PersonalContextStore implements PersonalContextStorePort {
   private readonly filePath: string;
@@ -33,10 +39,15 @@ export class PersonalContextStore implements PersonalContextStorePort {
 
   loadKnownContext(): PersonalContextEntry[] {
     const runtime = this.loadRuntime();
+    const readySeed = this.seedContext.filter(
+      (e) => e.answer.trim() !== "" && !hasUneditedTemplatePlaceholder(e.answer),
+    );
 
     return [
-      ...this.seedContext,
-      ...runtime.filter((e) => e.answer.trim() !== ""),
+      ...readySeed,
+      ...runtime.filter(
+        (e) => e.answer.trim() !== "" && !hasUneditedTemplatePlaceholder(e.answer),
+      ),
     ];
   }
 
@@ -44,7 +55,10 @@ export class PersonalContextStore implements PersonalContextStorePort {
     const all = this.loadRuntime();
     const normalized = question.toLowerCase().trim();
     const existsInSeed = this.seedContext.some(
-      (e) => e.question.toLowerCase().trim() === normalized,
+      (e) =>
+        e.question.toLowerCase().trim() === normalized
+        && e.answer.trim() !== ""
+        && !hasUneditedTemplatePlaceholder(e.answer),
     );
     const existsInRuntime = all.some(
       (e) => e.question.toLowerCase().trim() === normalized,

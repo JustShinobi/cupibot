@@ -81,21 +81,29 @@
       "(Interno: boa conexão - sugira continuar no Instagram ou WhatsApp apenas se encaixar naturalmente.)"
     ]
   },
-  "instagramAskPattern": "insta|instagram|whats|wpp|zap|@seu_usuario|me\\s+segue|te\\s+passo\\s+meu\\s+insta|me\\s+chama",
+  "instagramAskPattern": "insta|instagram|whats|whatsapp|wpp|zap|@seu_usuario|me\\s+segue|te\\s+passo\\s+meu\\s+insta|me\\s+chama",
   "systemConversations": [
     "bumble",
     "bumble team",
     "bumble safety",
     "bumble support",
+    "time bumble",
+    "suporte bumble",
+    "segurança bumble",
     "team tinder",
+    "equipe tinder",
     "tinder"
   ],
   "systemMessagePatterns": [
     "have the best day ever",
+    "tenha o melhor dia de todos",
     "sending compliments is a great way",
+    "enviar elogios é uma ótima forma",
     "we've partnered with bumble",
+    "fizemos uma parceria com o bumble",
     "este tipo de mensaje no es compatible",
-    "esse tipo de mensagem não é compatível"
+    "esse tipo de mensagem não é compatível",
+    "this message type is not supported"
   ],
   "temperature": 0.88,
   "maxRetries": 3,

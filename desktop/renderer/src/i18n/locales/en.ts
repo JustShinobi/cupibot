@@ -133,6 +133,11 @@ export const en: Translations = {
   preferences: {
     title: "Persona & Filters",
     subtitle: "Customize visual scoring criteria, excluded names, chat persona, and personal answers without editing raw JSON.",
+    loadDefaultTemplate: "Load default template",
+    defaultTemplateLoaded: "Default template loaded into editor — click Save changes to apply.",
+    languageMismatchNotice: (pinnedLanguageLabel) =>
+      `AI prompt language is pinned to ${pinnedLanguageLabel}. Persona, Openers, and Context are not following the UI language.`,
+    syncWithUiLanguage: "Follow UI language (Automatic)",
     tabs: {
       filters: "Visual filters",
       excludedNames: "Excluded names",
@@ -191,7 +196,7 @@ export const en: Translations = {
     context: {
       title: "Facts about you (Persona Memory)",
       hint: "The AI looks up these answers whenever a match asks personal questions about your life.",
-      placeholderWarning: "Some answers still contain template placeholders like [tu ciudad]. Replace them with your real details.",
+      placeholderWarning: "Some answers still contain template placeholders like [your city] or @your_handle. Replace them with your real details.",
       questionLabel: "Question / Topic",
       answerLabel: "Your natural answer",
       addEntry: "Add question & answer",
@@ -203,6 +208,7 @@ export const en: Translations = {
       nameLabel: "Profile name",
       ageLabel: "Age",
       bioLabel: "Sample bio",
+      defaultSampleBio: "Architecture, specialty coffee, and weekend trail hikes",
       photoLabel: "Sample photo (optional)",
       uploadPhoto: "Select image",
       clearPhoto: "Remove image",

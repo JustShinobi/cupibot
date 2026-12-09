@@ -49,11 +49,13 @@ export function parseChatResponse(
   message = message.replace(/\s*\bUNKNOWN_Q:\s*"?[^"]*"?\s*/gi, " ").trim();
   message = message.replace(/¿/g, "").replace(/¡/g, "").trim();
 
-  const handlePattern = new RegExp(
-    `@?${instagramHandle.replace("@", "")}`,
-    "gi",
-  );
-  message = message.replace(handlePattern, instagramHandle);
+  const cleanHandle = instagramHandle.replace(/^@+/, "").trim();
+  if (cleanHandle) {
+    const escapedHandle = cleanHandle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const canonicalHandle = `@${cleanHandle}`;
+    const handlePattern = new RegExp(`@?${escapedHandle}\\b`, "gi");
+    message = message.replace(handlePattern, canonicalHandle);
+  }
 
   return { message, unknownQuestions };
 }

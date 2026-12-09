@@ -176,6 +176,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.CONFIG_LIST_JSON, () => configService.listJsonConfigs());
   ipcMain.handle(IPC_CHANNELS.CONFIG_READ_JSON, (_event, relativePath: string) =>
     configService.readJson(relativePath));
+  ipcMain.handle(IPC_CHANNELS.CONFIG_READ_EXAMPLE_JSON, (_event, relativePath: string) =>
+    configService.readExampleJson(relativePath));
   ipcMain.handle(IPC_CHANNELS.CONFIG_WRITE_JSON, (_event, relativePath: string, content: string) => {
     configService.writeJson(relativePath, content);
   });

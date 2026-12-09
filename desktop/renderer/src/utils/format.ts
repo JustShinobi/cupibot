@@ -64,7 +64,7 @@ export function textToPromptArray(text: string): string[] {
 }
 
 export function hasTemplatePlaceholder(text: string): boolean {
-  return /\[[^\]]{2,40}\]/.test(text);
+  return /\[[^\]]{2,40}\]/.test(text) || /@?(?:seu_usuario|tu_usuario|your_handle)\b/i.test(text);
 }
 
 export function parseEnvNumber(raw: string | undefined | null, fallback: number): number {

@@ -82,18 +82,25 @@
       "(Interno: buena confianza - Instagram solo si la conversación va para allá.)"
     ]
   },
-  "instagramAskPattern": "insta|instagram|@tu_usuario|me\\s+sigue|te\\s+paso\\s+mi\\s+insta",
+  "instagramAskPattern": "insta|instagram|whatsapp|whats|@tu_usuario|me\\s+sigue|te\\s+paso\\s+mi\\s+insta",
   "systemConversations": [
     "bumble",
     "bumble team",
     "bumble safety",
-    "bumble support"
+    "bumble support",
+    "equipo bumble",
+    "soporte bumble",
+    "team tinder",
+    "equipo tinder",
+    "tinder"
   ],
   "systemMessagePatterns": [
     "have the best day ever",
     "sending compliments is a great way",
     "we've partnered with bumble",
-    "este tipo de mensaje no es compatible"
+    "este tipo de mensaje no es compatible",
+    "esse tipo de mensagem não é compatível",
+    "this message type is not supported"
   ],
   "temperature": 0.88,
   "maxRetries": 3,

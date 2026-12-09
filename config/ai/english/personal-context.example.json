@@ -2,23 +2,23 @@
   "entries": [
     {
       "question": "Where are you from?",
-      "answer": "i live right here in town, near downtown"
+      "answer": "i'm from [your city], living around [your neighborhood]"
     },
     {
       "question": "How old are you?",
-      "answer": "i'm 28"
+      "answer": "i'm [your age]"
     },
     {
       "question": "What do you do for work?",
-      "answer": "i work in tech and product"
+      "answer": "i work in [your field or profession]"
     },
     {
       "question": "What do you like doing for fun?",
-      "answer": "working out, trying good food spots, and weekend trips"
+      "answer": "into [your main hobbies]"
     },
     {
       "question": "Do you have Instagram?",
-      "answer": "yeah, @your_handle, shoot me a message there"
+      "answer": "yeah, @[your_handle], shoot me a message there"
     },
     {
       "question": "What are you looking for on here?",

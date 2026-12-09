@@ -133,6 +133,11 @@ export const es: Translations = {
   preferences: {
     title: "Persona y Filtros",
     subtitle: "Configura tus criterios visuales, nombres excluidos, estilo de chat y respuestas personales sin tocar JSON crudo.",
+    loadDefaultTemplate: "Restaurar plantilla base",
+    defaultTemplateLoaded: "Plantilla base cargada en el editor — haz clic en Guardar cambios para aplicar.",
+    languageMismatchNotice: (pinnedLanguageLabel) =>
+      `El idioma de los prompts está fijado en ${pinnedLanguageLabel}. Por eso Persona, Openers y Contexto no siguen el idioma de la interfaz.`,
+    syncWithUiLanguage: "Seguir idioma de interfaz (Automático)",
     tabs: {
       filters: "Filtros visuales",
       excludedNames: "Nombres excluidos",
@@ -191,7 +196,7 @@ export const es: Translations = {
     context: {
       title: "Datos sobre ti (Memoria de la Persona)",
       hint: "La IA consulta estas respuestas cada vez que un match pregunta algo personal.",
-      placeholderWarning: "Algunas respuestas aún tienen marcadores de ejemplo como [tu ciudad]. Actualízalas con tus datos reales.",
+      placeholderWarning: "Algunas respuestas aún tienen marcadores de ejemplo como [tu ciudad] o @tu_usuario. Actualízalas con tus datos reales.",
       questionLabel: "Pregunta / Tema",
       answerLabel: "Tu respuesta natural",
       addEntry: "Nueva pregunta y respuesta",
@@ -203,6 +208,7 @@ export const es: Translations = {
       nameLabel: "Nombre del perfil",
       ageLabel: "Edad",
       bioLabel: "Bio de prueba",
+      defaultSampleBio: "Arquitectura, café de especialidad y senderismo los fines de semana",
       photoLabel: "Foto de prueba (opcional)",
       uploadPhoto: "Seleccionar imagen",
       clearPhoto: "Quitar imagen",

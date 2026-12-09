@@ -46,6 +46,7 @@ export const IPC_CHANNELS = {
   CONFIG_LIST_GEMINI_MODELS: "config:listGeminiModels",
   CONFIG_LIST_OPENAI_MODELS: "config:listOpenAiModels",
   CONFIG_READ_JSON: "config:readJson",
+  CONFIG_READ_EXAMPLE_JSON: "config:readExampleJson",
   CONFIG_WRITE_JSON: "config:writeJson",
   CONFIG_VALIDATE: "config:validate",
   CONFIG_SETUP: "config:setup",
@@ -172,6 +173,7 @@ export interface CupiBotApi {
   listOpenAiModels(apiKey: string, baseUrl?: string): Promise<OpenAiModelOption[]>;
   listJsonConfigs(): Promise<ConfigJsonFile[]>;
   readJson(relativePath: string): Promise<string>;
+  readExampleJson(relativePath: string): Promise<string>;
   writeJson(relativePath: string, content: string): Promise<void>;
   validateConfig(): Promise<{ ok: boolean; errors: string[] }>;
   setupConfig(): Promise<void>;

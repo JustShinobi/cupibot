@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  canonicalAiLanguageFolder,
+  normalizeAiLanguageFolder,
+} from "../../../../src/domain/ai-language.js";
 import type { ConfigJsonFile, EnvVariable } from "../../../shared/ipc.js";
 import { AiPlaygroundPanel } from "../components/AiPlaygroundPanel";
 import { Icons } from "../components/Icons";
@@ -222,6 +226,55 @@ export function PreferencesPage() {
     void loadAll();
   };
 
+  const loadDefaultTemplate = async () => {
+    try {
+      const files = await window.cupibot.listJsonConfigs();
+      const exampleRaw: Record<string, string> = {};
+      await Promise.all(
+        files.map(async (file) => {
+          exampleRaw[file.relativePath] = await window.cupibot.readExampleJson(file.relativePath);
+        }),
+      );
+      const envLookup = new Map(envList.map((v) => [v.key, v.value]));
+      const hydrated = hydrateDraftsFromRawMap(
+        files,
+        exampleRaw,
+        envLookup,
+        () => nextIdRef.current++,
+        true,
+      );
+      setConfigs(files);
+      setRawMap(exampleRaw);
+      setSelectedRawPath((prev) => resolveSelectedRawPath(prev, files, exampleRaw));
+      setFiltersDraft(hydrated.filtersDraft);
+      setExcludedNames(hydrated.excludedNames);
+      setPersonaDraft(hydrated.personaDraft);
+      setContextEntries(hydrated.contextEntries);
+      setErrors([]);
+      setHasError(false);
+      setDirty(true);
+      setStatusMessage(t.preferences.defaultTemplateLoaded);
+    } catch (error) {
+      setHasError(true);
+      setStatusMessage(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const syncPromptLanguageWithUi = async () => {
+    try {
+      const freshEnv = await window.cupibot.readEnv();
+      const nextEnv = upsertVar(freshEnv, "AI_LANGUAGE", "auto");
+      await window.cupibot.writeEnv(nextEnv);
+      setErrors([]);
+      setHasError(false);
+      setStatusMessage("");
+      await loadAll();
+    } catch (error) {
+      setHasError(true);
+      setStatusMessage(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const saveAll = async () => {
     if (!loadedOk) {
       setHasError(true);
@@ -312,19 +365,46 @@ export function PreferencesPage() {
     }
   };
 
+  const configuredAiFolder = normalizeAiLanguageFolder(
+    envList.find((v) => v.key === "AI_LANGUAGE")?.value ?? "auto",
+  );
+  const expectedAiFolder = canonicalAiLanguageFolder(language);
+  const hasLanguageMismatch =
+    loadedOk
+    && configuredAiFolder !== "auto"
+    && configuredAiFolder !== expectedAiFolder;
+  const pinnedLanguageLabel =
+    configuredAiFolder === "portugues"
+      ? t.settings.aiLanguageOptions.portugues
+      : configuredAiFolder === "espanol"
+        ? t.settings.aiLanguageOptions.espanol
+        : configuredAiFolder === "english"
+          ? t.settings.aiLanguageOptions.english
+          : configuredAiFolder;
+
   return (
     <PageShell
       title={t.preferences.title}
       subtitle={t.preferences.subtitle}
       actions={
-        <button
-          type="button"
-          className="secondary compact-btn"
-          onClick={toggleEditorMode}
-        >
-          <Icons.Code size={14} />
-          {jsonMode ? t.common.visualEditor : t.common.jsonEditor}
-        </button>
+        <div className="actions-row">
+          <button
+            type="button"
+            className="secondary compact-btn"
+            onClick={() => { void loadDefaultTemplate(); }}
+          >
+            <Icons.Refresh size={14} />
+            {t.preferences.loadDefaultTemplate}
+          </button>
+          <button
+            type="button"
+            className="secondary compact-btn"
+            onClick={toggleEditorMode}
+          >
+            <Icons.Code size={14} />
+            {jsonMode ? t.common.visualEditor : t.common.jsonEditor}
+          </button>
+        </div>
       }
     >
       {errors.length > 0 && (
@@ -332,6 +412,22 @@ export function PreferencesPage() {
           <Icons.Alert size={15} />
           <div>
             {errors.map((err) => <div key={err}>{err}</div>)}
+          </div>
+        </div>
+      )}
+
+      {hasLanguageMismatch && (
+        <div className="callout callout--warn" style={{ marginBottom: 16 }}>
+          <Icons.Alert size={15} />
+          <div className="actions-row" style={{ flex: 1, justifyContent: "space-between" }}>
+            <span>{t.preferences.languageMismatchNotice(pinnedLanguageLabel)}</span>
+            <button
+              type="button"
+              className="secondary compact-btn"
+              onClick={() => { void syncPromptLanguageWithUi(); }}
+            >
+              {t.preferences.syncWithUiLanguage}
+            </button>
           </div>
         </div>
       )}

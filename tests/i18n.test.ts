@@ -6,6 +6,7 @@ import {
   SUPPORTED_UI_LANGUAGES,
   TRANSLATIONS,
 } from "../desktop/renderer/src/i18n/translations.js";
+import { hasTemplatePlaceholder } from "../desktop/renderer/src/utils/format.js";
 import { resolveUiLanguage } from "../src/config/env.js";
 import { AiConsultationError, formatAiFailure } from "../src/infrastructure/ai/ai-error.js";
 
@@ -77,6 +78,18 @@ describe("UI i18n (pt-BR default + es + en)", () => {
     assertNoEmptyStrings(getTranslations("pt-BR"), "pt-BR");
     assertNoEmptyStrings(getTranslations("es"), "es");
     assertNoEmptyStrings(getTranslations("en"), "en");
+
+    expect(getTranslations("pt-BR").preferences.context.placeholderWarning).toContain("[sua cidade]");
+    expect(getTranslations("pt-BR").preferences.context.placeholderWarning).not.toContain("[tu ciudad]");
+    expect(getTranslations("en").preferences.context.placeholderWarning).toContain("[your city]");
+    expect(getTranslations("en").preferences.context.placeholderWarning).not.toContain("[tu ciudad]");
+    expect(getTranslations("es").preferences.context.placeholderWarning).toContain("[tu ciudad]");
+
+    expect(hasTemplatePlaceholder("sou de [sua cidade]")).toBe(true);
+    expect(hasTemplatePlaceholder("@seu_usuario")).toBe(true);
+    expect(hasTemplatePlaceholder("@tu_usuario")).toBe(true);
+    expect(hasTemplatePlaceholder("@your_handle")).toBe(true);
+    expect(hasTemplatePlaceholder("sou de Curitiba, @rafael_cwb")).toBe(false);
   });
 
   it("formats AI failures in pt-BR, es, and en for both Ollama and Gemini", () => {

@@ -168,6 +168,25 @@ export function upsertEnvEntry(
   ];
 }
 
+const LEGACY_AI_LANGUAGE_COMMENT_RE = /config\/ai\/\{idioma\}/i;
+const CANONICAL_AI_LANGUAGE_COMMENT_RE = /\bauto\b/i;
+
+function isLegacyForcedSpanishAiLanguage(entry: EnvEntry): boolean {
+  if (entry.key !== "AI_LANGUAGE" || entry.value.trim().toLowerCase() !== "espanol") {
+    return false;
+  }
+
+  const allComments = [
+    ...(entry.leadingComments ?? []),
+    ...(entry.comment ? [entry.comment] : []),
+  ].join("\n");
+
+  return (
+    LEGACY_AI_LANGUAGE_COMMENT_RE.test(allComments)
+    && !CANONICAL_AI_LANGUAGE_COMMENT_RE.test(allComments)
+  );
+}
+
 export function mergeMissingEnvEntries(
   existingContent: string,
   exampleContent: string,
@@ -175,14 +194,37 @@ export function mergeMissingEnvEntries(
   const existing = parseEnvContent(existingContent);
   const existingKeys = new Set(existing.map((entry) => entry.key));
   const exampleEntries = parseEnvContent(exampleContent);
+  const exampleAiLang = exampleEntries.find((entry) => entry.key === "AI_LANGUAGE");
+
+  let migratedLegacyAiLang = false;
+  const normalizedExisting = existing.map((entry) => {
+    if (isLegacyForcedSpanishAiLanguage(entry)) {
+      migratedLegacyAiLang = true;
+      const nextComment =
+        exampleAiLang?.comment
+        ?? "Idioma dos prompts de chat/openers/análise: auto (segue UI_LANGUAGE) | portugues | espanol | english";
+      const nextLeading = (entry.leadingComments ?? []).map((line) =>
+        LEGACY_AI_LANGUAGE_COMMENT_RE.test(line) ? nextComment : line);
+
+      return {
+        ...entry,
+        value: exampleAiLang?.value ?? "auto",
+        comment: nextComment,
+        leadingComments: nextLeading.length > 0 ? nextLeading : [nextComment],
+      };
+    }
+
+    return entry;
+  });
+
   const missing = exampleEntries.filter((entry) => !existingKeys.has(entry.key));
 
-  if (missing.length === 0) {
+  if (missing.length === 0 && !migratedLegacyAiLang) {
     return { merged: existingContent, changed: false };
   }
 
   return {
-    merged: serializeEnvEntries([...existing, ...missing]),
+    merged: serializeEnvEntries([...normalizedExisting, ...missing]),
     changed: true,
   };
 }

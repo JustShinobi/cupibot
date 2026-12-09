@@ -26,7 +26,7 @@ export class AnalysisSession {
   }
 
   async run(): Promise<AnalysisRunResult> {
-    console.log("[Análisis] starting conversation sync...");
+    console.log("[Analysis] starting conversation sync...");
     await this.chatPage.navigateToMessages();
 
     const synced = new Set<string>();
@@ -55,7 +55,7 @@ export class AnalysisSession {
         synced.add(key);
 
         if (this.isSystemConversation(preview.name)) {
-          console.log(`[Análisis] ${preview.name} - system, skipped`);
+          console.log(`[Analysis] ${preview.name} - system, skipped`);
 
           continue;
         }
@@ -66,13 +66,13 @@ export class AnalysisSession {
 
           if (messages.length > 0) {
             this.conversationStore.merge(preview.platformId, preview.name, messages);
-            console.log(`[Análisis] ${preview.name}: ${messages.length} messages synced`);
+            console.log(`[Analysis] ${preview.name}: ${messages.length} messages synced`);
           } else {
-            console.log(`[Análisis] ${preview.name}: no messages found`);
+            console.log(`[Analysis] ${preview.name}: no messages found`);
           }
         } catch (error) {
           console.error(
-            `[Análisis] ${preview.name}: ${error instanceof Error ? error.message : error}`,
+            `[Analysis] ${preview.name}: ${error instanceof Error ? error.message : error}`,
           );
         }
 
@@ -85,10 +85,10 @@ export class AnalysisSession {
     await this.chatPage.navigateToMessages();
     const allVisible = await this.chatPage.getAllVisibleConversations();
 
-    detectUnmatches(allVisible, this.unmatchDeps, "[Análisis]");
+    detectUnmatches(allVisible, this.unmatchDeps, "[Analysis]");
 
     this.conversationStore.exportHistorical();
-    console.log(`[Análisis] sync done. ${synced.size} conversations processed.`);
+    console.log(`[Analysis] sync done. ${synced.size} conversations processed.`);
 
     let report: AnalysisReport | null = null;
 
@@ -104,7 +104,7 @@ export class AnalysisSession {
         this.unmatchDeps.instagramStore.loadAll(),
       );
 
-      console.log("\n[Análisis] ── AI report ──\n");
+      console.log("\n[Analysis] ── AI report ──\n");
       console.log(report.reportMarkdown);
     }
 

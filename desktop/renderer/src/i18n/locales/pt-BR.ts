@@ -133,6 +133,11 @@ export const ptBR: Translations = {
   preferences: {
     title: "Persona & Filtros",
     subtitle: "Configure seus critérios visuais, nomes bloqueados, estilo de conversa e respostas pessoais sem editar JSON cru.",
+    loadDefaultTemplate: "Restaurar modelo padrão",
+    defaultTemplateLoaded: "Modelo padrão carregado no editor — clique em Salvar alterações para aplicar.",
+    languageMismatchNotice: (pinnedLanguageLabel) =>
+      `O idioma dos prompts está fixado em ${pinnedLanguageLabel}. Por isso Persona, Openers e Contexto não estão seguindo o idioma da interface.`,
+    syncWithUiLanguage: "Seguir idioma da interface (Automático)",
     tabs: {
       filters: "Filtros visuais",
       excludedNames: "Nomes excluídos",
@@ -191,7 +196,7 @@ export const ptBR: Translations = {
     context: {
       title: "Fatos sobre você (Memória da Persona)",
       hint: "A IA consulta estas respostas sempre que o match faz perguntas pessoais sobre sua vida.",
-      placeholderWarning: "Algumas respostas ainda contêm marcadores de exemplo como [tu ciudad]. Atualize com seus dados reais.",
+      placeholderWarning: "Algumas respostas ainda contêm marcadores de exemplo como [sua cidade] ou @seu_usuario. Atualize com seus dados reais.",
       questionLabel: "Pergunta / Tópico",
       answerLabel: "Sua resposta natural",
       addEntry: "Nova pergunta e resposta",
@@ -203,6 +208,7 @@ export const ptBR: Translations = {
       nameLabel: "Nome do perfil",
       ageLabel: "Idade",
       bioLabel: "Bio de teste",
+      defaultSampleBio: "Arquitetura, café especial e trilhas no fim de semana",
       photoLabel: "Foto de teste (opcional)",
       uploadPhoto: "Selecionar imagem",
       clearPhoto: "Remover imagem",

@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
-import { loadAiConfig, resolveActiveAiLanguageFolder } from "../../../src/config/ai-config.js";
+import {
+  canonicalAiLanguageForUi,
+  loadAiConfig,
+  resolveActiveAiLanguageFolder,
+} from "../../../src/config/ai-config.js";
 import { loadAnalysisConfig } from "../../../src/config/analysis-config.js";
 import { loadAppConfig, buildSessionConfig } from "../../../src/config/app-config.js";
 import { setDataDir } from "../../../src/config/data-dir.js";
@@ -29,7 +33,9 @@ function pickLabel(uiLanguage: UiLanguage, ptBr: string, es: string, en: string)
 }
 
 function buildJsonConfigs(aiLanguage: string, uiLanguage: UiLanguage): ConfigJsonFile[] {
-  const safeLang = SAFE_LANG_DIR_RE.test(aiLanguage) ? aiLanguage : "espanol";
+  const safeLang = SAFE_LANG_DIR_RE.test(aiLanguage)
+    ? aiLanguage
+    : canonicalAiLanguageForUi(uiLanguage);
 
   return [
     {
@@ -76,10 +82,56 @@ function writePrivateEnvFile(filePath: string, content: string): void {
   }
 }
 
+const LEGACY_V140_PT_DUMMY_ANSWERS = [
+  "moro por aqui mesmo, na região central",
+  "tenho 28",
+  "trabalho com tecnologia e projetos digitais",
+  "curto treinar, sair pra comer algo bom e viajar quando dá",
+  "tenho sim, @seu_usuario, me chama lá",
+  "conhecer alguém legal, trocar uma ideia boa e ver no que dá",
+] as const;
+
+const LEGACY_V140_EN_DUMMY_ANSWERS = [
+  "i live right here in town, near downtown",
+  "i'm 28",
+  "i work in tech and product",
+  "working out, trying good food spots, and weekend trips",
+  "yeah, @your_handle, shoot me a message there",
+  "meeting someone cool, good energy, and seeing where it goes",
+] as const;
+
+function isExactLegacyV140PersonalContext(rawContent: string): boolean {
+  try {
+    const parsed = JSON.parse(rawContent) as { entries?: Array<{ answer?: unknown }> };
+    if (!Array.isArray(parsed.entries) || parsed.entries.length !== 6) {
+      return false;
+    }
+    const answers = parsed.entries.map((e) => String(e?.answer ?? ""));
+    return (
+      LEGACY_V140_PT_DUMMY_ANSWERS.every((ans, idx) => answers[idx] === ans)
+      || LEGACY_V140_EN_DUMMY_ANSWERS.every((ans, idx) => answers[idx] === ans)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function copyExampleIfMissing(examplePath: string, targetPath: string): void {
-  if (!fs.existsSync(targetPath) && fs.existsSync(examplePath)) {
+  if (!fs.existsSync(examplePath)) {
+    return;
+  }
+
+  if (!fs.existsSync(targetPath)) {
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.copyFileSync(examplePath, targetPath);
+    return;
+  }
+
+  if (targetPath.endsWith("personal-context.json")) {
+    const current = fs.readFileSync(targetPath, "utf-8");
+    if (isExactLegacyV140PersonalContext(current)) {
+      fs.copyFileSync(examplePath, targetPath);
+    }
   }
 }
 
@@ -223,6 +275,19 @@ export class ConfigService {
     }
 
     return fs.readFileSync(filePath, "utf-8");
+  }
+
+  readExampleJson(relativePath: string): string {
+    applyDataDir();
+    const allowedPath = assertAllowedRelativePath(this.currentAllowedPaths(), relativePath);
+    const exampleRelativePath = allowedPath.replace(/\.json$/, ".example.json");
+    const examplePath = path.join(appRoot(), exampleRelativePath);
+
+    if (!fs.existsSync(examplePath)) {
+      throw new Error(`example config not found: ${exampleRelativePath}`);
+    }
+
+    return fs.readFileSync(examplePath, "utf-8");
   }
 
   writeJson(relativePath: string, content: string): void {

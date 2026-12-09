@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { PlaygroundChatResult, PlaygroundProfileResult } from "../../../shared/ipc.js";
 import { useI18n } from "../context/I18nContext";
 import { useSound } from "../context/SoundContext";
@@ -10,7 +10,14 @@ export function AiPlaygroundPanel() {
 
   const [profileName, setProfileName] = useState("Camila");
   const [profileAge, setProfileAge] = useState("25");
-  const [profileBio, setProfileBio] = useState("Arquitetura, café especial e trilhas no fim de semana");
+  const [profileBio, setProfileBio] = useState(() => t.preferences.playground.defaultSampleBio);
+  const bioTouchedRef = useRef(false);
+
+  useEffect(() => {
+    if (!bioTouchedRef.current) {
+      setProfileBio(t.preferences.playground.defaultSampleBio);
+    }
+  }, [t.preferences.playground.defaultSampleBio]);
   const [photoDataUrl, setPhotoDataUrl] = useState("");
   const [photoName, setPhotoName] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
@@ -95,7 +102,15 @@ export function AiPlaygroundPanel() {
 
         <div className="field" style={{ marginTop: 10 }}>
           <label htmlFor="pg-bio">{t.preferences.playground.bioLabel}</label>
-          <textarea id="pg-bio" rows={2} value={profileBio} onChange={(e) => setProfileBio(e.target.value)} />
+          <textarea
+            id="pg-bio"
+            rows={2}
+            value={profileBio}
+            onChange={(e) => {
+              bioTouchedRef.current = true;
+              setProfileBio(e.target.value);
+            }}
+          />
         </div>
 
         <div className="field" style={{ marginTop: 10 }}>

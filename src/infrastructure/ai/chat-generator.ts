@@ -156,21 +156,48 @@ export class ChatGenerator implements ChatGeneratorPort {
     entries: PersonalContextEntry[],
     matchProfile?: ProfileSnapshot | null,
   ): string {
+    const lang = resolveAiLanguage();
     const blocks: string[] = [];
 
     if (entries.length === 0) {
-      blocks.push("Additional personal Q&A: (none yet)");
+      blocks.push(
+        lang === "portugues"
+          ? "Fatos pessoais sobre você: (nenhum cadastrado ainda)"
+          : lang === "english"
+            ? "Additional personal Q&A: (none yet)"
+            : "Datos personales sobre ti: (ninguno todavía)",
+      );
     } else {
-      const lines = entries.map((e) => `- Q: ${e.question} → A: ${e.answer}`);
-      blocks.push(`Additional personal Q&A (from past conversations):\n${lines.join("\n")}`);
+      const lines = entries.map((e) => `- P: ${e.question} → R: ${e.answer}`);
+      const header = lang === "portugues"
+        ? "Fatos pessoais sobre você (memória da persona):"
+        : lang === "english"
+          ? "Additional personal Q&A (from past conversations):"
+          : "Datos personales sobre ti (memoria de la persona):";
+      blocks.push(
+        lang === "english"
+          ? `${header}\n${entries.map((e) => `- Q: ${e.question} → A: ${e.answer}`).join("\n")}`
+          : `${header}\n${lines.join("\n")}`,
+      );
     }
 
     if (matchProfile && (matchProfile.age || matchProfile.bio || matchProfile.visualHook)) {
+      const ageLabel = lang === "portugues" ? "Idade" : lang === "english" ? "Age" : "Edad";
+      const photoLabel = lang === "portugues"
+        ? "Detalhe das fotos"
+        : lang === "english"
+          ? "Photo detail"
+          : "Detalle en fotos";
+      const matchHeader = lang === "portugues"
+        ? `Contexto do perfil de ${matchProfile.name}:`
+        : lang === "english"
+          ? `Match profile context (${matchProfile.name}):`
+          : `Contexto del perfil de ${matchProfile.name}:`;
       const details: string[] = [];
-      if (matchProfile.age) details.push(`Age: ${matchProfile.age}`);
+      if (matchProfile.age) details.push(`${ageLabel}: ${matchProfile.age}`);
       if (matchProfile.bio) details.push(`Bio: ${matchProfile.bio}`);
-      if (matchProfile.visualHook) details.push(`Photo detail: ${matchProfile.visualHook}`);
-      blocks.push(`Match profile context (${matchProfile.name}):\n- ${details.join("\n- ")}`);
+      if (matchProfile.visualHook) details.push(`${photoLabel}: ${matchProfile.visualHook}`);
+      blocks.push(`${matchHeader}\n- ${details.join("\n- ")}`);
     }
 
     return blocks.join("\n\n");
@@ -181,7 +208,14 @@ export class ChatGenerator implements ChatGeneratorPort {
     const personaName = chat.personaName;
 
     if (conversation.messages.length === 0) {
-      return "(No messages yet - you are starting the conversation)";
+      const lang = resolveAiLanguage();
+      if (lang === "portugues") {
+        return "(Sem mensagens ainda - você está iniciando a conversa)";
+      }
+      if (lang === "english") {
+        return "(No messages yet - you are starting the conversation)";
+      }
+      return "(Sin mensajes aún - estás iniciando la conversación)";
     }
 
     const recent = conversation.messages.slice(-chat.maxHistoryMessages);

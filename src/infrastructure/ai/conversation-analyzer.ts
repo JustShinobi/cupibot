@@ -6,8 +6,8 @@ import {
   pickConversationSamples,
 } from "../../domain/analysis-metrics.js";
 import type { AnalysisConfig } from "../../config/analysis-config.js";
+import { resolveAiLanguage } from "../../config/ai-config.js";
 import { resolveDataPath } from "../../config/data-dir.js";
-import { resolveUiLanguage } from "../../config/env.js";
 import type {
   AiClientPort,
   Conversation,
@@ -45,10 +45,10 @@ export class ConversationAnalyzer implements ConversationAnalyzerPort {
       this.config.maxConversationSamples,
     );
     const recentUnmatches = unmatches.slice(-15);
-    const language = resolveUiLanguage();
-    const emptyConversationsLabel = language === "es"
+    const aiLang = resolveAiLanguage();
+    const emptyConversationsLabel = aiLang === "espanol"
       ? "(sin conversaciones con mensajes)"
-      : language === "en"
+      : aiLang === "english"
         ? "(no conversations with messages)"
         : "(sem conversas com mensagens)";
 
@@ -86,10 +86,10 @@ export class ConversationAnalyzer implements ConversationAnalyzerPort {
       fs.mkdirSync(contextDir, { recursive: true });
     }
 
-    const lang = resolveUiLanguage();
-    const title = lang === "es"
+    const aiLang = resolveAiLanguage();
+    const title = aiLang === "espanol"
       ? "Informe de análisis"
-      : lang === "en"
+      : aiLang === "english"
         ? "Analysis report"
         : "Relatório de análise";
     const header = `# ${title} - ${report.generatedAt}\n\n`;

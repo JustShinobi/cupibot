@@ -7,7 +7,9 @@
     "oi haha acabei de cair por aqui, tudo bem?",
     "opa, de que canto da cidade você é?",
     "oi, como tão as coisas por aí?",
-    "e aí, qual a boa da semana?"
+    "e aí, qual a boa da semana?",
+    "oi! semana corrida ou de boa por aí?",
+    "opa, tudo tranquilo por aí?"
   ],
   "personalizePrompt": [
     "Você ajuda a escrever a PRIMEIRA mensagem para um match em um app de relacionamento.",

@@ -2,23 +2,23 @@
   "entries": [
     {
       "question": "De onde você é?",
-      "answer": "moro por aqui mesmo, na região central"
+      "answer": "sou de [sua cidade], moro por [seu bairro ou região]"
     },
     {
       "question": "Quantos anos você tem?",
-      "answer": "tenho 28"
+      "answer": "tenho [sua idade]"
     },
     {
       "question": "Com o que você trabalha?",
-      "answer": "trabalho com tecnologia e projetos digitais"
+      "answer": "trabalho com [sua área ou profissão]"
     },
     {
       "question": "O que você curte fazer no tempo livre?",
-      "answer": "curto treinar, sair pra comer algo bom e viajar quando dá"
+      "answer": "curto [seus hobbies principais]"
     },
     {
       "question": "Tem Instagram?",
-      "answer": "tenho sim, @seu_usuario, me chama lá"
+      "answer": "tenho sim, @[seu_usuario], me chama lá"
     },
     {
       "question": "O que você procura no app?",

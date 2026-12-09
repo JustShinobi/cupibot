@@ -53,4 +53,27 @@ describe("parseChatResponse", () => {
 
     expect(result.message).toBe("Qué tal? Hola!");
   });
+
+  it("handles empty or dotted instagram handles safely without stripping @ symbols", () => {
+    const emptyHandle = parseChatResponse(
+      "me chama no @meu_perfil depois",
+      "Alex",
+      "",
+    );
+    expect(emptyHandle.message).toBe("me chama no @meu_perfil depois");
+
+    const dottedHandle = parseChatResponse(
+      "meu insta é alex.silva pode chamar",
+      "Alex",
+      "@alex.silva",
+    );
+    expect(dottedHandle.message).toBe("meu insta é @alex.silva pode chamar");
+
+    const nonMatchingDot = parseChatResponse(
+      "alexXsilva",
+      "Alex",
+      "@alex.silva",
+    );
+    expect(nonMatchingDot.message).toBe("alexXsilva");
+  });
 });

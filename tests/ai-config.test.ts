@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   canonicalAiLanguageForUi,
@@ -5,8 +7,11 @@ import {
   loadAiConfig,
   normalizeAiLanguageKey,
   pickRandomOpener,
+  resolveActiveAiLanguageFolder,
   resolveAiLanguage,
 } from "../src/config/ai-config.js";
+import { getDataDir, setDataDir } from "../src/config/data-dir.js";
+import { createTempDir, removeTempDir } from "./helpers/temp-dir.js";
 
 describe("resolveAiLanguage", () => {
   const prevAiLang = process.env.AI_LANGUAGE;
@@ -45,6 +50,60 @@ describe("resolveAiLanguage", () => {
   it("rejects path traversal segments in AI_LANGUAGE", () => {
     process.env.AI_LANGUAGE = "../../etc";
     expect(() => loadAiConfig()).toThrow(/Invalid AI_LANGUAGE/);
+  });
+
+  it("prioritizes portugues and english before espanol when falling back under AI_LANGUAGE=auto", () => {
+    const prevDataDir = getDataDir();
+    const tempDir = createTempDir("ai-lang-fallback-");
+    try {
+      fs.mkdirSync(path.join(tempDir, "config", "ai", "portugues"), { recursive: true });
+      fs.mkdirSync(path.join(tempDir, "config", "ai", "espanol"), { recursive: true });
+      setDataDir(tempDir);
+      process.env.AI_LANGUAGE = "auto";
+      process.env.UI_LANGUAGE = "en";
+      expect(resolveActiveAiLanguageFolder()).toBe("portugues");
+    } finally {
+      setDataDir(prevDataDir);
+      removeTempDir(tempDir);
+    }
+  });
+});
+
+describe("repository default .example.json templates localization", () => {
+  it("keeps portugues, espanol, and english default templates strictly localized with native placeholders", () => {
+    const readExample = (lang: string, name: string): string =>
+      fs.readFileSync(path.join(process.cwd(), "config", "ai", lang, `${name}.example.json`), "utf-8");
+
+    const ptChat = readExample("portugues", "chat");
+    const ptOpeners = readExample("portugues", "openers");
+    const ptContext = readExample("portugues", "personal-context");
+    const ptAnalysis = readExample("portugues", "analysis");
+
+    expect(ptChat).toContain("@seu_usuario");
+    expect(ptChat).toContain("VOCÊ É {personaName}");
+    expect(ptChat).not.toContain("@tu_usuario");
+    expect(ptChat).not.toContain("ERES {personaName}");
+
+    expect(ptOpeners).toContain("oi, tudo bem?");
+    expect(ptOpeners).not.toContain("Hola,");
+
+    expect(ptContext).toContain("[sua cidade]");
+    expect(ptContext).toContain("[sua idade]");
+    expect(ptContext).toContain("@[seu_usuario]");
+    expect(ptContext).not.toContain("[tu ciudad]");
+    expect(ptContext).not.toContain("De dónde eres");
+
+    expect(ptAnalysis).toContain("Resumo executivo");
+    expect(ptAnalysis).not.toContain("Resumen ejecutivo");
+
+    const enContext = readExample("english", "personal-context");
+    expect(enContext).toContain("[your city]");
+    expect(enContext).toContain("@[your_handle]");
+    expect(enContext).not.toContain("[tu ciudad]");
+
+    const esContext = readExample("espanol", "personal-context");
+    expect(esContext).toContain("[tu ciudad]");
+    expect(esContext).toContain("@[tu_usuario]");
   });
 });
 

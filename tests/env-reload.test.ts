@@ -52,6 +52,49 @@ describe("env-file helpers", () => {
     expect(entries.find((e) => e.key === "GEMINI_API_KEY")?.value).toBe("");
   });
 
+  it("migrates legacy pre-v1.4.0 forced AI_LANGUAGE=espanol to auto once while preserving explicit v1.4+ choices", () => {
+    const example = [
+      "# Idioma da interface e mensagens do sistema: pt-BR (padrão) | es | en",
+      "UI_LANGUAGE=pt-BR",
+      "",
+      "# Idioma dos prompts de chat/openers/análise: auto (segue UI_LANGUAGE) | portugues | espanol | english",
+      "AI_LANGUAGE=auto",
+      "",
+    ].join("\n");
+
+    const legacyPtEnv = [
+      "# Idioma da interface e mensagens do sistema: pt-BR (padrão) | es",
+      "UI_LANGUAGE=pt-BR",
+      "",
+      "# Idioma dos prompts de chat/openers/análise (pasta config/ai/{idioma}/)",
+      "AI_LANGUAGE=espanol",
+      "",
+    ].join("\n");
+
+    const migratedPt = mergeMissingEnvEntries(legacyPtEnv, example);
+    expect(migratedPt.changed).toBe(true);
+    const migratedEntries = parseEnvContent(migratedPt.merged);
+    expect(migratedEntries.find((e) => e.key === "AI_LANGUAGE")?.value).toBe("auto");
+
+    // Idempotent once migrated; if the user later explicitly chooses espanol under v1.4+ schema, keep it
+    const userPinnedSpanish = serializeEnvEntries(
+      upsertEnvEntry(migratedEntries, "AI_LANGUAGE", "espanol"),
+    );
+    const secondPass = mergeMissingEnvEntries(userPinnedSpanish, example);
+    expect(secondPass.changed).toBe(false);
+    expect(parseEnvContent(secondPass.merged).find((e) => e.key === "AI_LANGUAGE")?.value).toBe("espanol");
+
+    // Also migrates v1.0.0 Spanish comment template
+    const legacyEsEnv = [
+      "# Idioma de prompts y reglas de AI (carpeta config/ai/{idioma}/)",
+      "AI_LANGUAGE=espanol",
+      "",
+    ].join("\n");
+    const migratedEs = mergeMissingEnvEntries(legacyEsEnv, example);
+    expect(migratedEs.changed).toBe(true);
+    expect(parseEnvContent(migratedEs.merged).find((e) => e.key === "AI_LANGUAGE")?.value).toBe("auto");
+  });
+
   it("handles quoted values, inline # comments, and sanitizes multiline values on serialize", () => {
     const parsed = parseEnvContent('API_KEY="abc#123" # trailing note\nPLAIN=val # inline comment\n');
     expect(parsed[0]?.value).toBe("abc#123");
