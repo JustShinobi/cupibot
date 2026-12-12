@@ -1,29 +1,27 @@
 const handlers: Array<() => void> = [];
-let installed = false;
+
+function handleSigint(): void {
+  const interruptedHandlers = handlers.splice(0);
+  console.log("\n[CupiBot] interrupt received, stopping gracefully...");
+
+  for (const handlerFn of interruptedHandlers) {
+    try {
+      handlerFn();
+    } catch {
+      // ignore shutdown handler errors
+    }
+  }
+}
 
 export function registerShutdownHandler(handler: () => void): void {
   handlers.push(handler);
 
-  if (installed) {
-    return;
+  if (handlers.length === 1) {
+    process.once("SIGINT", handleSigint);
   }
-
-  installed = true;
-
-  process.once("SIGINT", () => {
-    console.log("\n[CupiBot] interrupt received, stopping gracefully...");
-
-    for (const handlerFn of handlers) {
-      try {
-        handlerFn();
-      } catch {
-        // ignore shutdown handler errors
-      }
-    }
-  });
 }
 
 export function clearShutdownHandlers(): void {
   handlers.length = 0;
-  installed = false;
+  process.off("SIGINT", handleSigint);
 }
