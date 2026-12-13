@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type {
@@ -107,8 +108,25 @@ export class ConversationStore implements ConversationStorePort {
   save(conversation: Conversation): void {
     const filePath = this.filePath(conversation.platformId, conversation.name);
     const lines = conversation.messages.map((msg) => this.toJsonLine(msg));
+    const tmpPath = path.join(this.dir, `.conversation-${randomUUID()}.tmp`);
+    const fd = fs.openSync(tmpPath, "wx", 0o600);
 
-    fs.writeFileSync(filePath, lines.join("\n") + "\n", "utf-8");
+    try {
+      try {
+        fs.writeFileSync(fd, lines.join("\n") + "\n", "utf-8");
+      } finally {
+        fs.closeSync(fd);
+      }
+
+      fs.renameSync(tmpPath, filePath);
+    } catch (error) {
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {
+        // Keep the original save error if cleanup also fails.
+      }
+      throw error;
+    }
   }
 
   merge(
