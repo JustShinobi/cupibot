@@ -1,6 +1,7 @@
 import {
   SwipeDirection,
   type ChatBreakPort,
+  type ClassifierResult,
   type DelayCalculatorPort,
   type MatchHandlerPort,
   type ProfileClassifierPort,
@@ -85,6 +86,10 @@ export class SwipeSession {
     while (totalSwipes < this.config.maxSwipes && !this.aborted) {
       const shouldStop = await this.matchHandler.handlePopups(this.lastRightProfile);
 
+      if (this.aborted) {
+        break;
+      }
+
       if (shouldStop) {
         console.log("[Session] session stopped: out of likes");
         exitReason = "out_of_likes";
@@ -92,6 +97,10 @@ export class SwipeSession {
       }
 
       const blockState = await this.swipePage.detectBlockState?.();
+      if (this.aborted) {
+        break;
+      }
+
       if (blockState === "login_required") {
         console.error("[Session] session stopped: account is not logged in (open Connect Account first)");
         exitReason = "login_required";
@@ -108,9 +117,17 @@ export class SwipeSession {
         break;
       }
 
-      const { direction, profile, extractFailed } = await this.resolveDirection();
+      const profile = await this.swipePage.extractProfileInfo();
+      if (this.aborted) {
+        break;
+      }
 
-      if (extractFailed) {
+      const decision = await this.resolveDirection(profile);
+      if (this.aborted || !decision) {
+        break;
+      }
+
+      if (!profile) {
         consecutiveExtractFailures++;
         if (maxExtractFailures > 0 && consecutiveExtractFailures >= maxExtractFailures) {
           console.error(
@@ -127,6 +144,20 @@ export class SwipeSession {
 
       if (viewDelay > 0) {
         await this.pause(viewDelay);
+      }
+
+      if (this.aborted) {
+        break;
+      }
+
+      const { direction, classification, contentBlocked } = decision;
+      if (profile && classification) {
+        this.recordClassification(profile, classification);
+      } else if (contentBlocked !== undefined) {
+        this.statsTracker.recordError();
+        console.warn(
+          `[AI] profile blocked by safety filter (${contentBlocked}), applying ON_EXTRACT_FAILURE=${this.config.onExtractFailure}`,
+        );
       }
 
       try {
@@ -263,47 +294,46 @@ export class SwipeSession {
     }
   }
 
-  private async resolveDirection(): Promise<{
+  private async resolveDirection(profile: ProfileInfo | null): Promise<{
     direction: SwipeDirection;
-    profile: ProfileInfo | null;
-    extractFailed: boolean;
-  }> {
-    const profile = await this.swipePage.extractProfileInfo();
+    classification?: ClassifierResult;
+    contentBlocked?: string;
+  } | null> {
+    const fallback = this.config.onExtractFailure === "like"
+      ? SwipeDirection.RIGHT
+      : SwipeDirection.LEFT;
 
     if (!profile) {
-      const direction = this.config.onExtractFailure === "like"
-        ? SwipeDirection.RIGHT
-        : SwipeDirection.LEFT;
-
-      return { direction, profile: null, extractFailed: true };
+      return { direction: fallback };
     }
 
-    let result;
-
     try {
-      result = this.classifier.classifyDetailed
+      const classification = this.classifier.classifyDetailed
         ? await this.classifier.classifyDetailed(profile)
         : await this.classifier.classify(profile);
-    } catch (error) {
-      if (isAiContentBlockedError(error)) {
-        this.statsTracker.recordError();
-        const fallback = this.config.onExtractFailure === "like"
-          ? SwipeDirection.RIGHT
-          : SwipeDirection.LEFT;
-        console.warn(
-          `[AI] profile blocked by safety filter (${error.message}), applying ON_EXTRACT_FAILURE=${this.config.onExtractFailure}`,
-        );
 
-        return { direction: fallback, profile, extractFailed: false };
+      return {
+        direction: classification.approved ? SwipeDirection.RIGHT : SwipeDirection.LEFT,
+        classification,
+      };
+    } catch (error) {
+      if (this.aborted) {
+        return null;
+      }
+
+      if (isAiContentBlockedError(error)) {
+        return { direction: fallback, contentBlocked: error.message };
       }
 
       throw error;
     }
+  }
 
+  private recordClassification(profile: ProfileInfo, result: ClassifierResult): void {
     if (!result.approved) {
       this.statsTracker.recordFiltered(result.rejectedBy!);
 
-      return { direction: SwipeDirection.LEFT, profile, extractFailed: false };
+      return;
     }
 
     if (profile.name.trim()) {
@@ -317,8 +347,6 @@ export class SwipeSession {
         capturedAt: new Date().toISOString(),
       });
     }
-
-    return { direction: SwipeDirection.RIGHT, profile, extractFailed: false };
   }
 
   private async performSwipe(direction: SwipeDirection): Promise<void> {
