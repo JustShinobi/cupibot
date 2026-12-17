@@ -6,6 +6,7 @@ import {
   type MatchHandlerPort,
   type ProfileClassifierPort,
   type ProfileInfo,
+  type ProfileSnapshotStorePort,
   type SessionConfig,
   type StatsTrackerPort,
   type SwipePagePort,
@@ -60,9 +61,10 @@ function createMocks() {
     printSummary: vi.fn(),
   };
 
-  const swipePage: SwipePagePort = {
+  const swipePage = {
     navigate: vi.fn().mockResolvedValue(undefined),
     isOnSwipeScreen: vi.fn().mockResolvedValue(true),
+    detectBlockState: vi.fn().mockResolvedValue(null),
     clickLike: vi.fn().mockResolvedValue(undefined),
     clickPass: vi.fn().mockResolvedValue(undefined),
     hasPopup: vi.fn().mockResolvedValue(false),
@@ -73,7 +75,7 @@ function createMocks() {
     extractProfileInfo: vi.fn().mockResolvedValue(createProfile()),
     simulateProfileBrowsing: vi.fn().mockResolvedValue(undefined),
     simulateIdleBehavior: vi.fn().mockResolvedValue(undefined),
-  };
+  } satisfies SwipePagePort;
 
   const delayCalculator: DelayCalculatorPort = {
     swipeDelay: vi.fn().mockReturnValue(0),
@@ -91,6 +93,11 @@ function createMocks() {
     classify: vi.fn().mockResolvedValue({ approved: true }),
     personalizeOpener: vi.fn().mockResolvedValue("hola"),
   };
+  const profileSnapshotStore: ProfileSnapshotStorePort = {
+    save: vi.fn(),
+    findByName: vi.fn(),
+    loadAll: vi.fn(),
+  };
 
   return {
     statsTracker,
@@ -98,6 +105,7 @@ function createMocks() {
     delayCalculator,
     matchHandler,
     classifier,
+    profileSnapshotStore,
   };
 }
 
@@ -113,6 +121,9 @@ describe("SwipeSession", () => {
       createSessionConfig({ maxSwipes: 2 }),
       mocks.classifier,
       null,
+      null,
+      null,
+      mocks.profileSnapshotStore,
     );
 
     const result = await session.run();
@@ -120,6 +131,7 @@ describe("SwipeSession", () => {
     expect(result.reason).toBe("completed");
     expect(mocks.swipePage.clickLike).toHaveBeenCalledTimes(2);
     expect(mocks.statsTracker.recordLike).toHaveBeenCalledTimes(2);
+    expect(mocks.profileSnapshotStore.save).toHaveBeenCalledTimes(2);
   });
 
   it("swipes left when the classifier rejects a profile", async () => {
@@ -165,6 +177,127 @@ describe("SwipeSession", () => {
     expect(result.reason).toBe("aborted");
     expect(mocks.matchHandler.handlePopups).not.toHaveBeenCalled();
     expect(mocks.swipePage.clickLike).not.toHaveBeenCalled();
+  });
+
+  it.each(["popups", "block detection", "profile extraction"] as const)(
+    "skips remaining swipe preparation when stopped during %s",
+    async (stage) => {
+      const mocks = createMocks();
+      const session = new SwipeSession(
+        mocks.swipePage,
+        mocks.delayCalculator,
+        mocks.matchHandler,
+        mocks.statsTracker,
+        createSessionConfig({ maxSwipes: 1 }),
+        mocks.classifier,
+        null,
+      );
+
+      function abortWith<T>(result: T): () => Promise<T> {
+        return async () => {
+          session.abort();
+          return result;
+        };
+      }
+
+      const next = {
+        popups: mocks.swipePage.detectBlockState,
+        "block detection": mocks.swipePage.extractProfileInfo,
+        "profile extraction": mocks.classifier.classify,
+      };
+      if (stage === "popups") {
+        vi.mocked(mocks.matchHandler.handlePopups).mockImplementationOnce(abortWith(false));
+      } else if (stage === "block detection") {
+        mocks.swipePage.detectBlockState.mockImplementationOnce(abortWith(null));
+      } else {
+        mocks.swipePage.extractProfileInfo.mockImplementationOnce(abortWith(createProfile()));
+      }
+
+      expect(await session.run()).toEqual({ reason: "aborted" });
+      expect(next[stage]).not.toHaveBeenCalled();
+      expect(mocks.swipePage.clickLike).not.toHaveBeenCalled();
+      expect(mocks.swipePage.clickPass).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not save or like a profile when stopped during classification", async () => {
+    const mocks = createMocks();
+    const session = new SwipeSession(
+      mocks.swipePage,
+      mocks.delayCalculator,
+      mocks.matchHandler,
+      mocks.statsTracker,
+      createSessionConfig({ maxSwipes: 1 }),
+      mocks.classifier,
+      null,
+      null,
+      null,
+      mocks.profileSnapshotStore,
+    );
+    vi.mocked(mocks.classifier.classify).mockImplementationOnce(async () => {
+      session.abort();
+      return { approved: true };
+    });
+
+    expect(await session.run()).toEqual({ reason: "aborted" });
+    expect(mocks.swipePage.clickLike).not.toHaveBeenCalled();
+    expect(mocks.statsTracker.recordLike).not.toHaveBeenCalled();
+    expect(mocks.profileSnapshotStore.save).not.toHaveBeenCalled();
+  });
+
+  it("returns aborted when the in-flight classifier fails after stopping", async () => {
+    const mocks = createMocks();
+    const session = new SwipeSession(
+      mocks.swipePage,
+      mocks.delayCalculator,
+      mocks.matchHandler,
+      mocks.statsTracker,
+      createSessionConfig({ maxSwipes: 1 }),
+      mocks.classifier,
+      null,
+    );
+    vi.mocked(mocks.classifier.classify).mockImplementationOnce(async () => {
+      session.abort();
+      throw new Error("Classifier request failed");
+    });
+
+    expect(await session.run()).toEqual({ reason: "aborted" });
+    expect(mocks.swipePage.clickLike).not.toHaveBeenCalled();
+    expect(mocks.swipePage.clickPass).not.toHaveBeenCalled();
+  });
+
+  it("does not pass on a profile when stopped during the viewing delay", async () => {
+    vi.useFakeTimers();
+    try {
+      const mocks = createMocks();
+      vi.mocked(mocks.classifier.classify).mockResolvedValue({
+        approved: false,
+        rejectedBy: "gender",
+      });
+      vi.mocked(mocks.delayCalculator.viewingDelay).mockReturnValue(1_000);
+      const session = new SwipeSession(
+        mocks.swipePage,
+        mocks.delayCalculator,
+        mocks.matchHandler,
+        mocks.statsTracker,
+        createSessionConfig({ maxSwipes: 1 }),
+        mocks.classifier,
+        null,
+      );
+
+      const run = session.run();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+      session.abort();
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(await run).toEqual({ reason: "aborted" });
+      expect(mocks.swipePage.clickPass).not.toHaveBeenCalled();
+      expect(mocks.statsTracker.recordPass).not.toHaveBeenCalled();
+      expect(mocks.statsTracker.recordFiltered).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops when the match handler reports out of likes", async () => {
