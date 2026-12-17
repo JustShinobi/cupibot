@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConversationStore } from "../src/infrastructure/storage/conversation-store.js";
 import { createTempDir, removeTempDir } from "./helpers/temp-dir.js";
 
@@ -6,6 +7,7 @@ describe("ConversationStore", () => {
   let tempDir: string;
 
   afterEach(() => {
+    vi.restoreAllMocks();
     if (tempDir) {
       removeTempDir(tempDir);
     }
@@ -36,6 +38,54 @@ describe("ConversationStore", () => {
     expect(loaded.messages).toHaveLength(2);
     expect(loaded.messages[0].content).toBe("hola");
     expect(loaded.messages[1].sender).toBe("me");
+  });
+
+  it("preserves the saved conversation when a replacement is partially written", () => {
+    tempDir = createTempDir("conv-store-");
+    const store = new ConversationStore(tempDir);
+    const timestamp = new Date("2026-01-15T12:00:00.000Z");
+    const conversation = {
+      name: "Ana",
+      platformId: "plat99",
+      messages: [{ sender: "them" as const, content: "hola", timestamp }],
+    };
+    store.save(conversation);
+
+    const writeFile = fs.writeFileSync;
+    const writeError = new Error("disk full after a partial write");
+    vi.spyOn(fs, "writeFileSync").mockImplementationOnce((file) => {
+      writeFile(file, '{"sender":');
+      throw writeError;
+    });
+
+    expect(() => store.save({ ...conversation, messages: [] })).toThrow(writeError);
+    expect(store.load("plat99", "Ana")).toEqual(conversation);
+    expect(fs.readdirSync(tempDir)).toEqual(["Ana_plat99.jsonl"]);
+  });
+
+  it("preserves the saved conversation when renaming the replacement fails", () => {
+    tempDir = createTempDir("conv-store-");
+    const store = new ConversationStore(tempDir);
+    const timestamp = new Date("2026-01-15T12:00:00.000Z");
+    const conversation = {
+      name: "Ana",
+      platformId: "plat99",
+      messages: [{ sender: "them" as const, content: "hola", timestamp }],
+    };
+    store.save(conversation);
+
+    const closeSpy = vi.spyOn(fs, "closeSync");
+    const unlinkSpy = vi.spyOn(fs, "unlinkSync");
+    const renameError = new Error("destination file is busy");
+    const renameSpy = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+      throw renameError;
+    });
+
+    expect(() => store.save({ ...conversation, messages: [] })).toThrow(renameError);
+    expect(closeSpy).toHaveBeenCalledBefore(renameSpy);
+    expect(closeSpy).toHaveBeenCalledBefore(unlinkSpy);
+    expect(store.load("plat99", "Ana")).toEqual(conversation);
+    expect(fs.readdirSync(tempDir)).toEqual(["Ana_plat99.jsonl"]);
   });
 
   it("merges fresh messages when store is empty", () => {
@@ -103,6 +153,7 @@ describe("ConversationStore", () => {
 
     expect(merged.messages).toHaveLength(3);
     expect(merged.messages[2].content).toBe("nueva pregunta");
+    expect(store.load("id4", "Lu")).toEqual(merged);
   });
 
   it("lists saved conversations", () => {
